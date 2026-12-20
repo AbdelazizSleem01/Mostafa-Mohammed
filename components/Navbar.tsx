@@ -18,13 +18,18 @@ import {
   FaLinkedin,
   FaYoutube,
   FaCoffee,
-  FaEllipsisH
+  FaEllipsisH,
+  FaUserShield
 } from 'react-icons/fa'
 import Image from 'next/image'
+import Link from 'next/link'
+import { useSession } from 'next-auth/react'
 import { usePathname } from 'next/navigation'
 
 export default function Navbar() {
   const pathname = usePathname()
+  const { status } = useSession()
+  const isAdmin = status === 'authenticated'
   const [isOpen, setIsOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const [activeSection, setActiveSection] = useState('home')
@@ -246,8 +251,17 @@ export default function Navbar() {
               )}
             </div>
 
-            {/* Social Links - Desktop */}
+            {/* Social Links + Admin Quick Access - Desktop */}
             <div className="hidden lg:flex items-center space-x-2 shrink-0">
+              {isAdmin && (
+                <Link
+                  href="/admin/dashboard"
+                  className="btn btn-sm bg-coffee-brown hover:bg-coffee-dark text-white border-none rounded-xl shadow-md flex items-center gap-1.5 mr-1"
+                >
+                  <FaUserShield className="text-sm" />
+                  <span>Dashboard</span>
+                </Link>
+              )}
               {socialLinks.map((social, index) => (
                 <motion.a
                   key={social.href}
@@ -267,16 +281,28 @@ export default function Navbar() {
               ))}
             </div>
 
-            {/* Mobile Menu Button */}
-            <motion.button
-              onClick={() => setIsOpen(!isOpen)}
-              className="lg:hidden w-10 h-10 flex items-center justify-center bg-coffee-light rounded-xl text-coffee-dark hover:bg-coffee-medium hover:text-white transition-colors shadow-md shrink-0"
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              aria-label="Toggle menu"
-            >
-              {isOpen ? <FaTimes className="text-lg" /> : <FaBars className="text-lg" />}
-            </motion.button>
+            {/* Mobile Admin Shortcut + Menu Button */}
+            <div className="lg:hidden flex items-center gap-2 shrink-0">
+              {isAdmin && (
+                <Link
+                  href="/admin/dashboard"
+                  aria-label="Admin Dashboard"
+                  className="h-10 px-3 rounded-xl bg-coffee-brown hover:bg-coffee-dark text-white text-xs font-semibold flex items-center gap-1.5 shadow-md"
+                >
+                  <FaUserShield className="text-sm shrink-0" />
+                  <span>Admin</span>
+                </Link>
+              )}
+              <motion.button
+                onClick={() => setIsOpen(!isOpen)}
+                className="w-10 h-10 flex items-center justify-center bg-coffee-light rounded-xl text-coffee-dark hover:bg-coffee-medium hover:text-white transition-colors shadow-md shrink-0"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                aria-label="Toggle menu"
+              >
+                {isOpen ? <FaTimes className="text-lg" /> : <FaBars className="text-lg" />}
+              </motion.button>
+            </div>
           </div>
         </div>
 
