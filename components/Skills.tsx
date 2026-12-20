@@ -77,9 +77,14 @@ export default function Skills() {
     return (
       <section className="py-20 bg-linear-to-br from-coffee-light to-amber-50">
         <div className="container mx-auto px-4">
-          <div className="text-center">
-            <div className="loading loading-spinner loading-lg text-coffee-brown mb-4"></div>
-            <p className="text-coffee-dark text-lg">Loading Skills...</p>
+          <div className="skeleton h-10 w-56 mx-auto mb-10" />
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="bg-white/80 rounded-2xl p-6 border border-coffee-light space-y-3">
+                <div className="skeleton w-12 h-12 rounded-xl mx-auto" />
+                <div className="skeleton h-5 w-3/4 mx-auto" />
+              </div>
+            ))}
           </div>
         </div>
       </section>

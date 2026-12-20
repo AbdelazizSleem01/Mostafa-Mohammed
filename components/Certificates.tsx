@@ -125,9 +125,13 @@ export default function Certificates() {
     return (
       <section className="py-20 bg-linear-to-br from-coffee-light to-amber-50">
         <div className="container mx-auto px-4">
-          <div className="text-center">
-            <div className="loading loading-spinner loading-lg text-coffee-brown mb-4"></div>
-            <p className="text-coffee-dark text-lg">Loading Certificates...</p>
+          <div className="skeleton h-10 w-64 mx-auto mb-10" />
+          <div className="max-w-2xl mx-auto bg-white/80 rounded-2xl border border-coffee-light overflow-hidden">
+            <div className="skeleton h-80 w-full rounded-none" />
+            <div className="p-6 space-y-3">
+              <div className="skeleton h-7 w-2/3 mx-auto" />
+              <div className="skeleton h-4 w-32 mx-auto" />
+            </div>
           </div>
         </div>
       </section>
@@ -200,8 +204,8 @@ export default function Certificates() {
                           src={certificates[currentIndex].imageUrl}
                           alt={certificates[currentIndex].title}
                           fill
+                          sizes="(max-width: 768px) 100vw, 672px"
                           className="object-contain p-8"
-                          priority
                         />
                       </figure>
                       <div className="card-body text-center p-6 lg:p-8">

@@ -18,4 +18,6 @@ const GallerySchema = new mongoose.Schema({
   timestamps: true
 })
 
+GallerySchema.index({ createdAt: -1 })
+
 export default mongoose.models.Gallery || mongoose.model('Gallery', GallerySchema)

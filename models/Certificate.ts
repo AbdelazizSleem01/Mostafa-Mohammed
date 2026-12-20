@@ -21,4 +21,6 @@ const CertificateSchema = new mongoose.Schema({
   timestamps: true
 })
 
+CertificateSchema.index({ date: -1, createdAt: -1 })
+
 export default mongoose.models.Certificate || mongoose.model('Certificate', CertificateSchema)

@@ -1,3 +1,4 @@
+import { PUBLIC_CACHE_HEADERS } from '@/lib/security'
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import dbConnect from '@/lib/dbConnect'
@@ -7,8 +8,8 @@ import { authOptions } from '../auth/[...nextauth]/route'
 export async function GET() {
   try {
     await dbConnect()
-    const skills = await Skill.find().sort({ order: 1, name: 1 })
-    return NextResponse.json(skills)
+    const skills = await Skill.find().sort({ order: 1, name: 1 }).limit(100)
+    return NextResponse.json(skills, { headers: PUBLIC_CACHE_HEADERS })
   } catch (error) {
     console.error('Error fetching skills:', error)
     return NextResponse.json(

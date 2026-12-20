@@ -4,47 +4,83 @@ import bcrypt from 'bcryptjs'
 import dbConnect from '@/lib/dbConnect'
 import Admin from '@/models/Admin'
 
+const THIRTY_DAYS = 30 * 24 * 60 * 60
+const MAX_OTP_ATTEMPTS = 5
+
 export const authOptions: AuthOptions = {
+  secret: process.env.NEXTAUTH_SECRET,
   providers: [
     CredentialsProvider({
       name: 'credentials',
       credentials: {
         email: { label: 'Email', type: 'email' },
-        password: { label: 'Password', type: 'password' }
+        password: { label: 'Password', type: 'password' },
+        otp: { label: 'Login Code', type: 'text' }
       },
       async authorize(credentials) {
         try {
-          
-          if (!credentials?.email || !credentials?.password) {
-            console.log('Missing credentials')
+          const email = credentials?.email?.trim()
+          const password = credentials?.password
+          const otp = credentials?.otp?.trim()
+
+          if (!email || (!password && !otp)) {
             return null
           }
 
           await dbConnect()
 
           const adminCount = await Admin.countDocuments()
-          
-          if (adminCount === 0) {
-            const adminEmail = process.env.ADMIN_EMAIL || 'admin@barista.com'
-            let passwordToStore = process.env.ADMIN_PASSWORD_HASH
-            
-            if (!passwordToStore) {
-              passwordToStore = await bcrypt.hash('admin123', 10)
-            }
 
+          if (adminCount === 0 && process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD_HASH) {
             await Admin.create({
-              email: adminEmail,
-              password: passwordToStore
+              email: process.env.ADMIN_EMAIL,
+              password: process.env.ADMIN_PASSWORD_HASH
             })
           }
 
-          const admin = await Admin.findOne({ email: credentials.email })
+          const escaped = email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+          const admin = await Admin.findOne({ email: { $regex: `^${escaped}$`, $options: 'i' } })
 
           if (!admin) {
             return null
           }
 
-          const isValid = await bcrypt.compare(credentials.password, admin.password)
+          if (otp) {
+            const notExpired = admin.otpExpiresAt && admin.otpExpiresAt.getTime() > Date.now()
+            const attempts = admin.otpAttempts ?? 0
+
+            if (!admin.otpHash || !notExpired || attempts >= MAX_OTP_ATTEMPTS) {
+              return null
+            }
+
+            const isOtpValid = await bcrypt.compare(otp, admin.otpHash)
+            if (isOtpValid) {
+              admin.otpHash = null
+              admin.otpExpiresAt = null
+              admin.otpAttempts = 0
+              await admin.save()
+
+              return {
+                id: admin._id.toString(),
+                email: admin.email,
+                name: 'Admin'
+              }
+            }
+
+            admin.otpAttempts = attempts + 1
+            if (admin.otpAttempts >= MAX_OTP_ATTEMPTS) {
+              admin.otpHash = null
+              admin.otpExpiresAt = null
+            }
+            await admin.save()
+            return null
+          }
+
+          if (!password) {
+            return null
+          }
+
+          const isValid = await bcrypt.compare(password, admin.password)
 
           if (isValid) {
             return {
@@ -62,7 +98,11 @@ export const authOptions: AuthOptions = {
     })
   ],
   session: {
-    strategy: 'jwt'
+    strategy: 'jwt',
+    maxAge: THIRTY_DAYS
+  },
+  jwt: {
+    maxAge: THIRTY_DAYS
   },
   pages: {
     signIn: '/login'

@@ -87,8 +87,15 @@ export default function Courses() {
             <h2 className="text-4xl font-bold text-center text-coffee-dark mb-12">
               Coffee Courses
             </h2>
-            <div className="loading loading-spinner loading-lg text-coffee-brown"></div>
-            <p className="text-coffee-dark mt-4">Loading courses...</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="bg-white/80 rounded-2xl p-6 border border-coffee-light space-y-3 text-left">
+                  <div className="skeleton h-6 w-2/3" />
+                  <div className="skeleton h-4 w-full" />
+                  <div className="skeleton h-4 w-5/6" />
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>

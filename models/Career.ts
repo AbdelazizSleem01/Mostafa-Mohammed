@@ -26,4 +26,6 @@ const CareerSchema = new mongoose.Schema({
   timestamps: true
 })
 
+CareerSchema.index({ startDate: -1 })
+
 export default mongoose.models.Career || mongoose.model('Career', CareerSchema)

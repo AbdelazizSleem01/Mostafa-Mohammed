@@ -1,66 +1,24 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import Swal from 'sweetalert2'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
+import AdminPageHeader from '@/components/admin/AdminPageHeader'
 import { motion, AnimatePresence } from 'framer-motion'
-import React from 'react'
 import {
-  FaArrowLeft,
-  FaPlus,
-  FaEdit,
-  FaTrash,
-  FaSave,
-  FaTimes,
-  FaCogs,
-  FaListAlt,
-  FaSortNumericDown,
-  FaCheckCircle,
-  FaCoffee,
-  FaMugHot,
-  FaSeedling,
-  FaAward,
-  FaFire,
-  FaStar,
-  FaChartLine,
-  FaUsers,
-  FaLightbulb,
-  FaHeart,
-  FaRocket,
-  FaMagic,
-  FaCrown,
-  FaGraduationCap,
-  FaBriefcase,
-  FaCamera,
-  FaVideo,
-  FaMusic,
-  FaPaintBrush,
-  FaCode,
-  FaMobile,
-  FaLaptop,
-  FaCloud,
-  FaLeaf,
-  FaSun,
-  FaMoon,
-  FaGlobe,
-  FaToolbox,
-  FaCog,
-  FaWrench,
-  FaBolt,
-  FaShieldAlt,
-  FaBook,
-  FaCertificate,
-  FaMedal,
-  FaTrophy,
-  FaGem,
-  FaUserTie,
-  FaUserGraduate,
-  FaUserCog
+  FaArrowLeft, FaPlus, FaEdit, FaTrash, FaSave, FaCogs, FaListAlt,
+  FaSortNumericDown, FaCheckCircle, FaCoffee, FaMugHot, FaSeedling, FaAward,
+  FaFire, FaStar, FaChartLine, FaUsers, FaLightbulb, FaHeart, FaRocket,
+  FaMagic, FaCrown, FaGraduationCap, FaBriefcase, FaCamera, FaVideo, FaMusic,
+  FaPaintBrush, FaCode, FaMobile, FaLaptop, FaCloud, FaLeaf, FaSun, FaMoon,
+  FaGlobe, FaToolbox, FaCog, FaWrench, FaBolt, FaShieldAlt, FaBook,
+  FaCertificate, FaMedal, FaTrophy, FaGem, FaUserTie, FaUserGraduate, FaUserCog
 } from 'react-icons/fa'
+import AdminModal from '@/components/admin/AdminModal'
 
 const skillSchema = z.object({
   name: z.string().min(1, 'Skill name is required'),
@@ -114,10 +72,11 @@ const availableIcons = [
 ]
 
 export default function SkillsManager() {
-  const { data: session, status } = useSession()
+  const { status } = useSession()
   const router = useRouter()
   const [skills, setSkills] = useState<Skill[]>([])
   const [editingSkill, setEditingSkill] = useState<Skill | null>(null)
+  const [isModalOpen, setIsModalOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [selectedIcon, setSelectedIcon] = useState('FaCoffee')
   const [showIconPicker, setShowIconPicker] = useState(false)
@@ -127,104 +86,79 @@ export default function SkillsManager() {
     handleSubmit,
     reset,
     setValue,
-    watch,
     formState: { errors, isSubmitting }
   } = useForm<Skill>({
     resolver: zodResolver(skillSchema),
-    defaultValues: {
-      order: 0,
-      icon: 'FaCoffee'
-    }
+    defaultValues: { name: '', order: 0, icon: 'FaCoffee' }
   })
 
-  const watchedIcon = watch('icon')
-
   useEffect(() => {
-    if (status === 'unauthenticated') {
-      router.push('/login')
-    } else if (status === 'authenticated') {
-      fetchSkills()
-    }
+    if (status === 'unauthenticated') router.push('/login')
+    else if (status === 'authenticated') fetchSkills()
   }, [status, router])
-
-  useEffect(() => {
-    if (editingSkill) {
-      setSelectedIcon(editingSkill.icon)
-    }
-  }, [editingSkill])
 
   const fetchSkills = async () => {
     try {
       setIsLoading(true)
-      const response = await fetch('/api/skills')
-      if (!response.ok) throw new Error('Failed to fetch skills')
-      const data = await response.json()
-      setSkills(data)
+      const res = await fetch('/api/skills')
+      if (!res.ok) throw new Error('Failed to fetch skills')
+      setSkills(await res.json())
     } catch (error) {
       console.error('Error fetching skills:', error)
-      Swal.fire({
-        icon: 'error',
-        title: 'Error!',
-        text: 'Failed to fetch skills',
-        background: '#FAF3E4',
-        color: '#6F4E37'
-      })
+      Swal.fire({ icon: 'error', title: 'Error!', text: 'Failed to fetch skills', background: '#FAF3E4', color: '#6F4E37' })
     } finally {
       setIsLoading(false)
     }
   }
 
+  const openAddModal = () => {
+    setEditingSkill(null)
+    setSelectedIcon('FaCoffee')
+    setShowIconPicker(false)
+    reset({ name: '', order: 0, icon: 'FaCoffee' })
+    setIsModalOpen(true)
+  }
+
+  const openEditModal = (skill: Skill) => {
+    setEditingSkill(skill)
+    setSelectedIcon(skill.icon || 'FaCoffee')
+    setShowIconPicker(false)
+    reset({ name: skill.name, order: skill.order ?? 0, icon: skill.icon || 'FaCoffee' })
+    setIsModalOpen(true)
+  }
+
+  const closeModal = () => {
+    setIsModalOpen(false)
+    setEditingSkill(null)
+    setSelectedIcon('FaCoffee')
+    setShowIconPicker(false)
+    reset({ name: '', order: 0, icon: 'FaCoffee' })
+  }
+
   const onSubmit = async (data: Skill) => {
     try {
-      if (editingSkill && editingSkill._id) {
-        const response = await fetch(`/api/skills/${editingSkill._id}`, {
+      if (editingSkill?._id) {
+        const res = await fetch(`/api/skills/${editingSkill._id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(data)
         })
-        if (!response.ok) throw new Error('Failed to update skill')
-
-        Swal.fire({
-          icon: 'success',
-          title: 'Updated!',
-          text: 'Skill updated successfully',
-          background: '#FAF3E4',
-          color: '#6F4E37',
-          timer: 2000,
-          showConfirmButton: false
-        })
+        if (!res.ok) throw new Error('Failed to update skill')
+        Swal.fire({ icon: 'success', title: 'Updated!', text: 'Skill updated successfully', background: '#FAF3E4', color: '#6F4E37', timer: 2000, showConfirmButton: false })
       } else {
-        const response = await fetch('/api/skills', {
+        const res = await fetch('/api/skills', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(data)
         })
-        if (!response.ok) throw new Error('Failed to create skill')
-
-        Swal.fire({
-          icon: 'success',
-          title: 'Created!',
-          text: 'Skill created successfully',
-          background: '#FAF3E4',
-          color: '#6F4E37',
-          timer: 2000,
-          showConfirmButton: false
-        })
+        if (!res.ok) throw new Error('Failed to create skill')
+        Swal.fire({ icon: 'success', title: 'Created!', text: 'Skill created successfully', background: '#FAF3E4', color: '#6F4E37', timer: 2000, showConfirmButton: false })
       }
-      reset()
-      setEditingSkill(null)
-      setSelectedIcon('FaCoffee')
-      setShowIconPicker(false)
+      closeModal()
       fetchSkills()
     } catch (error) {
       console.error('Error saving skill:', error)
-      Swal.fire({
-        icon: 'error',
-        title: 'Error!',
-        text: 'Failed to save skill',
-        background: '#FAF3E4',
-        color: '#6F4E37'
-      })
+      Swal.fire({ icon: 'error', title: 'Error!', text: 'Failed to save skill', background: '#FAF3E4', color: '#6F4E37' })
     }
   }
 
@@ -240,31 +174,15 @@ export default function SkillsManager() {
       background: '#FAF3E4',
       color: '#6F4E37'
     })
-
     if (result.isConfirmed) {
       try {
-        const response = await fetch(`/api/skills/${id}`, { method: 'DELETE' })
-        if (!response.ok) throw new Error('Failed to delete skill')
-
-        Swal.fire({
-          icon: 'success',
-          title: 'Deleted!',
-          text: 'Skill has been deleted.',
-          background: '#FAF3E4',
-          color: '#6F4E37',
-          timer: 2000,
-          showConfirmButton: false
-        })
+        const res = await fetch(`/api/skills/${id}`, { method: 'DELETE' })
+        if (!res.ok) throw new Error('Failed to delete skill')
+        Swal.fire({ icon: 'success', title: 'Deleted!', text: 'Skill has been deleted.', background: '#FAF3E4', color: '#6F4E37', timer: 2000, showConfirmButton: false })
         fetchSkills()
       } catch (error) {
         console.error('Error deleting skill:', error)
-        Swal.fire({
-          icon: 'error',
-          title: 'Error!',
-          text: 'Failed to delete skill',
-          background: '#FAF3E4',
-          color: '#6F4E37'
-        })
+        Swal.fire({ icon: 'error', title: 'Error!', text: 'Failed to delete skill', background: '#FAF3E4', color: '#6F4E37' })
       }
     }
   }
@@ -276,505 +194,201 @@ export default function SkillsManager() {
   }
 
   const getIconComponent = (iconName: string) => {
-    const icon = availableIcons.find(icon => icon.name === iconName)
-    return icon ? icon.component : FaCoffee
+    const found = availableIcons.find((i) => i.name === iconName)
+    return found ? found.component : FaCoffee
   }
 
   if (status === 'loading' || isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-coffee-light to-amber-50 p-4">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="text-center"
-        >
+        <div className="text-center">
           <div className="loading loading-spinner loading-lg text-coffee-brown mb-4"></div>
           <p className="text-coffee-dark text-lg">Loading Skills...</p>
-        </motion.div>
+        </div>
       </div>
     )
   }
 
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.1
-      }
-    }
-  }
-
-  const itemVariants = {
-    hidden: { y: 20, opacity: 0 },
-    visible: {
-      y: 0,
-      opacity: 1,
-      transition: {
-        duration: 0.5
-      }
-    }
-  }
-
   return (
-    <div className="min-h-screen bg-linear-to-br from-coffee-light via-amber-50 to-coffee-light">
-      {/* Header */}
-      <motion.div
-        initial={{ y: -50, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        className="backdrop-blur-md border-b border-coffee-light sticky top-0 z-30"
-      >
-        <div className="max-w-6xl mx-auto px-3 sm:px-4 lg:px-6 py-3 sm:py-4">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-0">
+    <div className="min-h-screen bg-linear-to-br from-coffee-light via-amber-50 to-coffee-light p-3 sm:p-4 lg:p-6 xl:p-8">
+      <div className="max-w-5xl mx-auto">
+        <AdminPageHeader
+          title="Skills Manager"
+          subtitle="Manage your professional skills and icons"
+          addLabel="Add Skill"
+          onAdd={openAddModal}
+        />
 
-            {/* الجزء الأيسر: زر الرجوع والعنوان */}
-            <div className="flex items-center space-x-2 sm:space-x-3 w-full sm:w-auto">
-              <motion.button
-                whileHover={{ scale: 1.05, x: -5 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => router.push('/admin/dashboard')}
-                className="btn btn-circle hover:bg-coffee-light text-coffee-dark shrink-0 w-10 h-10 sm:w-12 sm:h-12"
-              >
-                <FaArrowLeft className="text-sm sm:text-base" />
-              </motion.button>
-
-              <div className="flex items-center space-x-2 sm:space-x-3 min-w-0 flex-1">
-                <div className="p-1.5 sm:p-2 bg-coffee-brown rounded-lg shrink-0">
-                  <FaCogs className="text-white text-base sm:text-lg" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h1 className="text-lg sm:text-xl lg:text-2xl font-bold text-coffee-dark truncate">
-                    Skills Management
-                  </h1>
-                  <p className="text-coffee-medium text-xs sm:text-sm truncate">
-                    Manage your professional skills
-                  </p>
-                </div>
-              </div>
+        <div className="card bg-white/90 shadow-coffee border-2 border-coffee-light rounded-xl sm:rounded-2xl">
+          <div className="card-body p-4 sm:p-6">
+            <div className="flex items-center justify-between gap-3 mb-4 sm:mb-6">
+              <h2 className="text-lg sm:text-2xl font-bold text-coffee-dark flex items-center gap-2">
+                <FaListAlt className="text-coffee-brown text-base sm:text-xl" />
+                Skills List
+              </h2>
+              <span className="badge bg-coffee-brown border-coffee-brown text-white px-3 py-2 text-xs sm:text-sm">
+                {skills.length} {skills.length === 1 ? 'Skill' : 'Skills'}
+              </span>
             </div>
 
-            <motion.div
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              className="text-center sm:text-right w-full sm:w-auto mt-2 sm:mt-0"
-            >
-              <div className="flex sm:flex-col items-center justify-between sm:justify-start gap-2">
-                <div className="stat-value text-coffee-brown text-base sm:text-lg lg:text-xl">
-                  {skills.length}
-                </div>
-                <div className="stat-desc text-coffee-medium text-xs sm:text-sm whitespace-nowrap">
-                  Total Skills
-                </div>
+            {skills.length === 0 ? (
+              <div className="text-center py-10">
+                <FaCogs className="text-coffee-medium text-5xl mx-auto mb-3" />
+                <h3 className="text-lg font-semibold text-coffee-dark mb-1">No Skills Yet</h3>
+                <button type="button" onClick={openAddModal} className="btn bg-coffee-brown hover:bg-coffee-dark text-white border-none btn-sm mt-3">
+                  <FaPlus className="mr-1" /> Add First Skill
+                </button>
               </div>
-            </motion.div>
-          </div>
-        </div>
-      </motion.div>
-
-      {/* Main Content */}
-      <div className="max-w-6xl mx-auto p-3 sm:p-4 lg:p-6">
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          animate="visible"
-          className="space-y-4 sm:space-y-6 lg:space-y-8"
-        >
-          {/* Add/Edit Form */}
-          <motion.div
-            variants={itemVariants}
-            whileHover={{ y: -2 }}
-            className="card bg-white shadow-lg border border-coffee-light rounded-xl sm:rounded-2xl"
-          >
-            <div className="card-body p-4 sm:p-6 lg:p-8">
-              <div className="flex items-center gap-2 sm:gap-3 mb-4 sm:mb-6">
-                <div className="p-1.5 sm:p-2 bg-coffee-brown rounded-full shrink-0">
-                  {editingSkill ? (
-                    <FaEdit className="text-white text-sm sm:text-base" />
-                  ) : (
-                    <FaPlus className="text-white text-sm sm:text-base" />
-                  )}
-                </div>
-                <h2 className="card-title text-lg sm:text-xl lg:text-2xl text-coffee-dark truncate">
-                  {editingSkill ? 'Edit Skill' : 'Add New Skill'}
-                </h2>
-              </div>
-
-              <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 sm:space-y-6">
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-                  {/* Skill Name */}
-                  <div className="form-control">
-                    <label className="label p-0 mb-2 sm:mb-3">
-                      <span className="label-text text-coffee-dark font-semibold text-base sm:text-lg">
-                        Skill Name *
-                      </span>
-                    </label>
-                    <input
-                      type="text"
-                      {...register('name')}
-                      className={`input input-bordered w-full bg-coffee-light border-coffee-medium text-coffee-dark text-sm sm:text-base py-2 sm:py-3 rounded-lg ${errors.name ? 'input-error border-2' : ''
-                        }`}
-                      placeholder="e.g., Latte Art, Coffee Brewing"
-                    />
-                    <AnimatePresence>
-                      {errors.name && (
-                        <motion.p
-                          initial={{ opacity: 0, y: -10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -10 }}
-                          className="text-red-500 text-xs sm:text-sm mt-1 sm:mt-2 flex items-center gap-1 sm:gap-2"
-                        >
-                          <span className="shrink-0">⚠️</span>
-                          {errors.name.message}
-                        </motion.p>
-                      )}
-                    </AnimatePresence>
-                  </div>
-
-                  {/* Display Order */}
-                  <div className="form-control">
-                    <label className="label p-0 mb-2 sm:mb-3">
-                      <span className="label-text text-coffee-dark font-semibold text-base sm:text-lg flex items-center gap-1 sm:gap-2">
-                        <FaSortNumericDown className="shrink-0" />
-                        Display Order
-                      </span>
-                    </label>
-                    <input
-                      type="number"
-                      {...register('order', { valueAsNumber: true })}
-                      className="input input-bordered w-full bg-coffee-light border-coffee-medium text-coffee-dark text-sm sm:text-base py-2 sm:py-3 rounded-lg"
-                      placeholder="0"
-                      min="0"
-                    />
-                    <label className="label p-0 mt-1 sm:mt-2">
-                      <span className="label-text-alt text-coffee-medium text-xs sm:text-sm">
-                        Lower numbers appear first
-                      </span>
-                    </label>
-                  </div>
-                </div>
-
-                {/* Icon Selection */}
-                <div className="form-control">
-                  <label className="label p-0 mb-2 sm:mb-3">
-                    <span className="label-text text-coffee-dark font-semibold text-base sm:text-lg">
-                      Select Icon *
-                    </span>
-                  </label>
-
-                  {/* Selected Icon Preview */}
-                  <div className="flex items-center gap-3 sm:gap-4 mb-3 sm:mb-4">
-                    <div className="p-2 sm:p-3 bg-coffee-light rounded-lg sm:rounded-xl border-2 border-coffee-medium shrink-0">
-                      {React.createElement(getIconComponent(selectedIcon), {
-                        className: "text-xl sm:text-2xl text-coffee-brown"
-                      })}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-coffee-dark font-medium text-sm sm:text-base truncate">
-                        Current Icon: {selectedIcon}
-                      </p>
-                      <p className="text-coffee-medium text-xs sm:text-sm">
-                        Click the button below to change
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Icon Picker Button */}
-                  <motion.button
-                    type="button"
-                    onClick={() => setShowIconPicker(!showIconPicker)}
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                    className="btn btn-outline border-coffee-medium text-coffee-dark hover:bg-coffee-light w-full py-2 sm:py-3 text-sm sm:text-base rounded-lg"
-                  >
-                    {showIconPicker ? 'Hide Icon Picker' : 'Choose Icon'}
-                  </motion.button>
-
-                  <input
-                    type="hidden"
-                    {...register('icon')}
-                  />
-
-                  {/* Icon Picker Grid */}
-                  <AnimatePresence>
-                    {showIconPicker && (
+            ) : (
+              <div className="space-y-3">
+                <AnimatePresence>
+                  {skills.map((skill, index) => {
+                    const IconComponent = getIconComponent(skill.icon)
+                    return (
                       <motion.div
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        exit={{ opacity: 0, height: 0 }}
-                        className="mt-3 sm:mt-4 p-3 sm:p-4 bg-coffee-light rounded-lg sm:rounded-xl border border-coffee-medium overflow-hidden"
+                        key={skill._id || `skill-${index}`}
+                        initial={{ opacity: 0, y: 15 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -15 }}
+                        transition={{ delay: index * 0.04 }}
+                        className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 sm:p-4 bg-white rounded-xl border border-coffee-light hover:shadow-coffee transition-all"
                       >
-                        <h3 className="text-coffee-dark font-semibold text-sm sm:text-base mb-2 sm:mb-3">Choose an Icon:</h3>
-                        <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-1 sm:gap-2 max-h-40 sm:max-h-48 overflow-y-auto">
-                          {availableIcons.map((icon) => (
-                            <motion.button
-                              key={icon.name}
-                              type="button"
-                              onClick={() => handleIconSelect(icon.name)}
-                              className={`p-1 sm:p-2 rounded transition-all duration-200 ${selectedIcon === icon.name
-                                ? 'bg-coffee-brown text-white shadow-lg'
-                                : 'bg-white text-coffee-dark hover:bg-coffee-medium hover:text-white'
-                                }`}
-                              whileHover={{ scale: 1.1 }}
-                              whileTap={{ scale: 0.9 }}
-                              title={icon.label}
-                            >
-                              <icon.component className="text-base sm:text-lg mx-auto" />
-                            </motion.button>
-                          ))}
+                        <div className="flex items-center gap-3 flex-1 min-w-0">
+                          <div className="p-2.5 bg-coffee-light rounded-xl shrink-0">
+                            <IconComponent className="text-coffee-brown text-lg sm:text-xl" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <FaCheckCircle className="text-green-500 shrink-0 text-sm" />
+                              <h3 className="font-bold text-coffee-dark text-sm sm:text-base truncate">
+                                {skill.name}
+                              </h3>
+                            </div>
+                            <span className="badge badge-outline border-coffee-medium text-coffee-dark text-xs mt-1">
+                              Order: {skill.order || 0}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex gap-2 w-full sm:w-auto sm:justify-end shrink-0 border-t sm:border-t-0 border-coffee-light/60 pt-2.5 sm:pt-0">
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(skill)}
+                            className="btn btn-sm flex-1 sm:flex-none bg-coffee-light border-coffee-light text-coffee-dark hover:bg-coffee-brown hover:text-white gap-1.5"
+                          >
+                            <FaEdit className="text-xs sm:text-sm" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => skill._id && deleteSkill(skill._id)}
+                            className="btn btn-sm btn-error text-white border-none gap-1.5"
+                          >
+                            <FaTrash className="text-xs sm:text-sm" />
+                            <span className="sm:hidden">Delete</span>
+                          </button>
                         </div>
                       </motion.div>
-                    )}
-                  </AnimatePresence>
-
-                  <AnimatePresence>
-                    {errors.icon && (
-                      <motion.p
-                        initial={{ opacity: 0, y: -10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -10 }}
-                        className="text-red-500 text-xs sm:text-sm mt-1 sm:mt-2 flex items-center gap-1 sm:gap-2"
-                      >
-                        <span className="shrink-0">⚠️</span>
-                        {errors.icon.message}
-                      </motion.p>
-                    )}
-                  </AnimatePresence>
-                </div>
-
-                {/* Action Buttons */}
-                <div className="flex flex-col sm:flex-row gap-2 sm:gap-4 pt-3 sm:pt-4">
-                  <motion.button
-                    type="submit"
-                    disabled={isSubmitting}
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                    className="btn btn-primary flex items-center gap-1 sm:gap-2 bg-coffee-brown border-coffee-brown hover:bg-coffee-dark text-white text-sm sm:text-base py-2 sm:py-3 rounded-lg order-2 sm:order-1"
-                  >
-                    {isSubmitting ? (
-                      <>
-                        <div className="loading loading-spinner loading-xs sm:loading-sm"></div>
-                        <span className="truncate">Saving...</span>
-                      </>
-                    ) : (
-                      <>
-                        <FaSave className="shrink-0" />
-                        <span className="truncate">
-                          {editingSkill ? 'Update Skill' : 'Add Skill'}
-                        </span>
-                      </>
-                    )}
-                  </motion.button>
-
-                  {editingSkill && (
-                    <motion.button
-                      type="button"
-                      onClick={() => {
-                        setEditingSkill(null)
-                        reset()
-                        setSelectedIcon('FaCoffee')
-                        setShowIconPicker(false)
-                      }}
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                      className="btn btn-outline border-coffee-medium text-coffee-dark hover:bg-coffee-light flex items-center gap-1 sm:gap-2 text-sm sm:text-base py-2 sm:py-3 rounded-lg order-1 sm:order-2"
-                    >
-                      <FaTimes className="shrink-0" />
-                      <span className="truncate">Cancel</span>
-                    </motion.button>
-                  )}
-                </div>
-              </form>
-            </div>
-          </motion.div>
-
-          {/* Skills List */}
-          <motion.div
-            variants={itemVariants}
-            className="card bg-white shadow-lg border border-coffee-light rounded-xl sm:rounded-2xl"
-          >
-            <div className="card-body p-4 sm:p-6 lg:p-8">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-0 mb-4 sm:mb-6">
-                <div className="flex items-center gap-2 sm:gap-3 mb-2 sm:mb-0">
-                  <div className="p-1.5 sm:p-2 bg-coffee-brown rounded-full shrink-0">
-                    <FaListAlt className="text-white text-sm sm:text-base" />
-                  </div>
-                  <h2 className="card-title text-lg sm:text-xl lg:text-2xl text-coffee-dark whitespace-nowrap">
-                    Skills List
-                  </h2>
-                </div>
-                <div className="badge bg-coffee-brown border-coffee-brown text-white px-2 sm:px-3 py-1 sm:py-2 text-xs sm:text-sm whitespace-nowrap">
-                  {skills.length} {skills.length === 1 ? 'Skill' : 'Skills'}
-                </div>
-              </div>
-
-              <div className="overflow-x-auto">
-                <AnimatePresence>
-                  {skills.length === 0 ? (
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.8 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      className="text-center py-8 sm:py-12"
-                    >
-                      <div className="text-4xl sm:text-6xl mb-3 sm:mb-4">📝</div>
-                      <h3 className="text-lg sm:text-xl text-coffee-dark mb-1 sm:mb-2">No Skills Yet</h3>
-                      <p className="text-coffee-medium text-sm sm:text-base">
-                        Add your first skill using the form above
-                      </p>
-                    </motion.div>
-                  ) : (
-                    <div className="block sm:hidden">
-                      {/* Mobile View - Cards */}
-                      <motion.div
-                        variants={containerVariants}
-                        initial="hidden"
-                        animate="visible"
-                        className="space-y-3"
-                      >
-                        {skills.map((skill, index) => {
-                          const IconComponent = getIconComponent(skill.icon)
-                          return (
-                            <motion.div
-                            key={`skill-mobile-${index}`}
-                              variants={itemVariants}
-                              whileHover={{ scale: 1.01 }}
-                              className="bg-coffee-light/50 rounded-lg p-3 sm:p-4 border border-coffee-light"
-                            >
-                              <div className="flex items-center gap-3 mb-2">
-                                <div className="p-2 bg-coffee-light rounded-lg shrink-0">
-                                  <IconComponent className="text-coffee-brown text-lg" />
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex items-center gap-2 mb-1">
-                                    <FaCheckCircle className="text-green-500 shrink-0" />
-                                    <h3 className="font-bold text-coffee-dark text-sm sm:text-base truncate">
-                                      {skill.name}
-                                    </h3>
-                                  </div>
-                                  <div className="flex items-center gap-2">
-                                    <span className="badge badge-outline border-coffee-medium text-coffee-dark text-xs">
-                                      Order: {skill.order || 0}
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-                              <div className="flex gap-2 justify-end">
-                                <motion.button
-                                  onClick={() => {
-                                    setEditingSkill(skill)
-                                    reset(skill)
-                                    setSelectedIcon(skill.icon)
-                                  }}
-                                  whileHover={{ scale: 1.05 }}
-                                  whileTap={{ scale: 0.95 }}
-                                  className="btn btn-xs sm:btn-sm btn-outline border-coffee-brown text-coffee-dark hover:bg-coffee-brown hover:text-white flex items-center gap-1"
-                                >
-                                  <FaEdit className="text-xs" />
-                                  Edit
-                                </motion.button>
-                                <motion.button
-                                  onClick={() => skill._id && deleteSkill(skill._id)}
-                                  whileHover={{ scale: 1.05 }}
-                                  whileTap={{ scale: 0.95 }}
-                                  className="btn btn-xs sm:btn-sm bg-red-500 border-red-500 hover:bg-red-600 text-white flex items-center gap-1"
-                                >
-                                  <FaTrash className="text-xs" />
-                                  Delete
-                                </motion.button>
-                              </div>
-                            </motion.div>
-                          )
-                        })}
-                      </motion.div>
-                    </div>
-                  )}
-                  
-                  {/* Desktop View - Table */}
-                  {skills.length > 0 && (
-                    <div className="hidden sm:block">
-                      <motion.table
-                        variants={containerVariants}
-                        initial="hidden"
-                        animate="visible"
-                        className="table table-zebra w-full"
-                      >
-                        <thead>
-                          <tr className="bg-coffee-light">
-                            <th className="text-coffee-dark font-bold text-base sm:text-lg">Icon</th>
-                            <th className="text-coffee-dark font-bold text-base sm:text-lg">Skill Name</th>
-                            <th className="text-coffee-dark font-bold text-base sm:text-lg">Order</th>
-                            <th className="text-coffee-dark font-bold text-base sm:text-lg">Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {skills.map((skill, index) => {
-                            const IconComponent = getIconComponent(skill.icon)
-                            return (
-                              <motion.tr
-                                key={`skill-desktop-${index}`}
-                                variants={itemVariants}
-                                whileHover={{
-                                  backgroundColor: "rgba(250, 243, 228, 0.5)",
-                                  scale: 1.01
-                                }}
-                                className="border-b border-coffee-light"
-                              >
-                                <td className="py-3 sm:py-4">
-                                  <div className="flex justify-center">
-                                    <div className="p-2 bg-coffee-light rounded-lg">
-                                      <IconComponent className="text-coffee-brown text-lg sm:text-xl" />
-                                    </div>
-                                  </div>
-                                </td>
-                                <td className="font-semibold text-coffee-dark text-base sm:text-lg py-3 sm:py-4">
-                                  <div className="flex items-center gap-2 sm:gap-3">
-                                    <FaCheckCircle className="text-green-500 shrink-0" />
-                                    <span className="truncate">{skill.name}</span>
-                                  </div>
-                                </td>
-                                <td className="text-coffee-medium text-base sm:text-lg py-3 sm:py-4">
-                                  <span className="badge badge-outline border-coffee-medium text-coffee-dark p-2 sm:p-3 text-sm sm:text-base">
-                                    {skill.order || 0}
-                                  </span>
-                                </td>
-                                <td className="py-3 sm:py-4">
-                                  <div className="flex gap-1 sm:gap-2">
-                                    <motion.button
-                                      onClick={() => {
-                                        setEditingSkill(skill)
-                                        reset(skill)
-                                        setSelectedIcon(skill.icon)
-                                      }}
-                                      whileHover={{ scale: 1.05 }}
-                                      whileTap={{ scale: 0.95 }}
-                                      className="btn btn-sm btn-outline border-coffee-brown text-coffee-dark hover:bg-coffee-brown hover:text-white flex items-center gap-1 sm:gap-2"
-                                    >
-                                      <FaEdit className="text-xs sm:text-sm" />
-                                      Edit
-                                    </motion.button>
-                                    <motion.button
-                                      onClick={() => skill._id && deleteSkill(skill._id)}
-                                      whileHover={{ scale: 1.05 }}
-                                      whileTap={{ scale: 0.95 }}
-                                      className="btn btn-sm bg-red-500 border-red-500 hover:bg-red-600 text-white flex items-center gap-1 sm:gap-2"
-                                    >
-                                      <FaTrash className="text-xs sm:text-sm" />
-                                      Delete
-                                    </motion.button>
-                                  </div>
-                                </td>
-                              </motion.tr>
-                            )
-                          })}
-                        </tbody>
-                      </motion.table>
-                    </div>
-                  )}
+                    )
+                  })}
                 </AnimatePresence>
               </div>
-            </div>
-          </motion.div>
-        </motion.div>
+            )}
+          </div>
+        </div>
       </div>
+
+      <AdminModal
+        isOpen={isModalOpen}
+        onClose={closeModal}
+        title={editingSkill ? 'Edit Skill' : 'Add New Skill'}
+        icon={<FaCogs />}
+      >
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="form-control">
+              <label className="label p-0 mb-1.5">
+                <span className="label-text text-coffee-dark font-semibold text-sm sm:text-base">Skill Name *</span>
+              </label>
+              <input
+                type="text"
+                {...register('name')}
+                className={`input input-bordered w-full bg-white text-coffee-dark text-sm sm:text-base rounded-xl ${errors.name ? 'input-error border-2' : 'border-coffee-medium/40'}`}
+                placeholder="e.g., Latte Art"
+              />
+              {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name.message}</p>}
+            </div>
+
+            <div className="form-control">
+              <label className="label p-0 mb-1.5">
+                <span className="label-text text-coffee-dark font-semibold text-sm sm:text-base flex items-center gap-1.5">
+                  <FaSortNumericDown className="text-coffee-brown shrink-0" />
+                  Display Order
+                </span>
+              </label>
+              <input
+                type="number"
+                {...register('order', { valueAsNumber: true })}
+                className="input input-bordered w-full bg-white text-coffee-dark border-coffee-medium/40 text-sm sm:text-base rounded-xl"
+                placeholder="0"
+                min="0"
+              />
+            </div>
+          </div>
+
+          <div className="form-control">
+            <label className="label p-0 mb-1.5">
+              <span className="label-text text-coffee-dark font-semibold text-sm sm:text-base">Select Icon *</span>
+            </label>
+            <div className="flex items-center gap-3 mb-2">
+              <div className="p-2.5 bg-coffee-light rounded-xl border border-coffee-medium shrink-0">
+                {React.createElement(getIconComponent(selectedIcon), { className: 'text-xl text-coffee-brown' })}
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowIconPicker(!showIconPicker)}
+                className="btn btn-sm btn-outline border-coffee-medium text-coffee-dark hover:bg-coffee-light flex-1"
+              >
+                {showIconPicker ? 'Hide Icons' : `Change Icon (${selectedIcon})`}
+              </button>
+            </div>
+            <input type="hidden" {...register('icon')} />
+
+            {showIconPicker && (
+              <div className="mt-2 p-3 bg-coffee-light/60 rounded-xl border border-coffee-medium/40">
+                <div className="grid grid-cols-5 sm:grid-cols-8 gap-1.5 max-h-44 overflow-y-auto">
+                  {availableIcons.map((icon) => (
+                    <button
+                      key={icon.name}
+                      type="button"
+                      onClick={() => handleIconSelect(icon.name)}
+                      className={`p-2 rounded-lg transition-all ${
+                        selectedIcon === icon.name
+                          ? 'bg-coffee-brown text-white shadow'
+                          : 'bg-white text-coffee-dark hover:bg-coffee-medium hover:text-white'
+                      }`}
+                      title={icon.label}
+                    >
+                      <icon.component className="text-base mx-auto" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {errors.icon && <p className="text-red-500 text-xs mt-1">{errors.icon.message}</p>}
+          </div>
+
+          <div className="flex flex-col-reverse sm:flex-row gap-2 sm:gap-3 pt-2">
+            <button type="button" onClick={closeModal} className="btn btn-ghost text-coffee-dark border border-coffee-light hover:bg-coffee-light w-full sm:w-auto">
+              Cancel
+            </button>
+            <button type="submit" disabled={isSubmitting} className="btn w-full sm:flex-1 bg-coffee-brown hover:bg-coffee-dark border-none text-white">
+              <FaSave className="shrink-0" />
+              {isSubmitting ? 'Saving...' : editingSkill ? 'Update Skill' : 'Add Skill'}
+            </button>
+          </div>
+        </form>
+      </AdminModal>
     </div>
   )
 }

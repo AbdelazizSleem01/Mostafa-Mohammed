@@ -95,9 +95,15 @@ export default function Career() {
     return (
       <section className="py-20 bg-linear-to-br from-coffee-light to-amber-50">
         <div className="container mx-auto px-4">
-          <div className="text-center">
-            <div className="loading loading-spinner loading-lg text-coffee-brown mb-4"></div>
-            <p className="text-coffee-dark text-lg">Loading Career...</p>
+          <div className="skeleton h-10 w-56 mx-auto mb-10" />
+          <div className="max-w-3xl mx-auto space-y-4">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="bg-white/80 rounded-2xl p-6 border border-coffee-light space-y-3">
+                <div className="skeleton h-6 w-1/2" />
+                <div className="skeleton h-4 w-1/3" />
+                <div className="skeleton h-4 w-40" />
+              </div>
+            ))}
           </div>
         </div>
       </section>

@@ -18,9 +18,15 @@ const VideoSchema = new mongoose.Schema({
     type: String,
     enum: ['embed', 'link'],
     default: 'embed'
+  },
+  cloudinaryId: {
+    type: String,
+    default: null
   }
 }, {
   timestamps: true
 })
+
+VideoSchema.index({ createdAt: -1 })
 
 export default mongoose.models.Video || mongoose.model('Video', VideoSchema)

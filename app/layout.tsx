@@ -58,9 +58,7 @@ export default function RootLayout({
       </head>
       <body className={inter.className}>
         <SessionProvider>
-          <div className="pb-26">
-            <Navbar />
-          </div>
+          <Navbar />
 
           {children}
         </SessionProvider>

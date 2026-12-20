@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer'
+import { escapeHtml } from '@/lib/security'
 
 interface EmailOptions {
   to: string
@@ -331,7 +332,7 @@ export async function sendReplyEmail({ to, name, originalMessage, reply }: Email
         <!-- Main Content -->
         <div class="content">
           <div class="greeting">
-            Hi <strong>${name}</strong>,<br>
+            Hi <strong>${escapeHtml(name)}</strong>,<br>
             Thank you for reaching out through my portfolio. I appreciate you taking the time to write to me. Here's my response to your message:
           </div>
           
@@ -341,7 +342,7 @@ export async function sendReplyEmail({ to, name, originalMessage, reply }: Email
           <div class="section">
             <div class="section-title">My Response</div>
             <div class="reply-box">
-              <div class="message-text">${reply.replace(/\n/g, '<br>')}</div>
+              <div class="message-text">${escapeHtml(reply).replace(/\n/g, '<br>')}</div>
             </div>
           </div>
           
@@ -349,7 +350,7 @@ export async function sendReplyEmail({ to, name, originalMessage, reply }: Email
           <div class="section">
             <div class="section-title">Your Original Message</div>
             <div class="original-message">
-              <div class="message-text">${originalMessage.replace(/\n/g, '<br>')}</div>
+              <div class="message-text">${escapeHtml(originalMessage).replace(/\n/g, '<br>')}</div>
             </div>
           </div>
           
@@ -448,4 +449,31 @@ If you have any further questions, please reply directly to this email.
 
   console.log('Email sent: %s', info.messageId)
   return info
+}
+
+export async function sendLoginOtpEmail(to: string, code: string) {
+  const transporter = nodemailer.createTransport({
+    service: 'gmail',
+    auth: {
+      user: process.env.EMAIL_USER,
+      pass: process.env.PASS_USER,
+    },
+  })
+
+  await transporter.sendMail({
+    from: `"${process.env.SMTP_FROM_NAME || process.env.NAME || 'MostafaMohammed'}" <${process.env.EMAIL_USER}>`,
+    to,
+    subject: 'Your Admin Login Code',
+    text: `Your admin login code is: ${code}\n\nThis code expires in 10 minutes. If you did not request this, you can ignore this email.`,
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
+        <h2 style="color: #6B4423; margin-bottom: 12px;">Admin Login Code</h2>
+        <p style="color: #4A5568; margin-bottom: 20px;">Use this 6-digit code to sign in to your dashboard. It expires in 10 minutes.</p>
+        <div style="font-size: 32px; font-weight: 700; letter-spacing: 8px; text-align: center; padding: 16px; background: #FEF7ED; color: #6B4423; border-radius: 8px; border: 1px solid #F59E0B;">
+          ${code}
+        </div>
+        <p style="color: #718096; font-size: 12px; margin-top: 20px;">If you did not request this code, you can safely ignore this email.</p>
+      </div>
+    `,
+  })
 }

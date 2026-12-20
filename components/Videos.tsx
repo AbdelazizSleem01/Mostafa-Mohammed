@@ -2,15 +2,18 @@
 
 import { useEffect, useState } from 'react'
 import { motion, easeOut } from 'framer-motion'
-import { FaPlay, FaCoffee, FaEye, FaClock, FaExternalLinkAlt, FaYoutube, FaCameraRetro, FaVideoSlash, FaVideo, FaHandSparkles, FaClipboard } from 'react-icons/fa'
+import { FaPlay, FaEye, FaExternalLinkAlt, FaYoutube, FaCameraRetro, FaVideo, FaHandSparkles, FaClipboard } from 'react-icons/fa'
 import Image from 'next/image'
+import { parseVideoUrl } from '@/lib/videoUrl'
+import CoffeeVideoPlayer from '@/components/CoffeeVideoPlayer'
+import CoffeeYouTubePlayer from '@/components/CoffeeYouTubePlayer'
 
 interface Video {
   _id: string
   title: string
   description: string
   url: string
-  embedType: string
+  embedType: 'embed' | 'link'
 }
 
 export default function Videos() {
@@ -36,23 +39,27 @@ export default function Videos() {
     }
   }
 
-  const getEmbedUrl = (url: string) => {
-    if (!url) return ''
-    const youtubeRegex = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/
-    const match = url.match(youtubeRegex)
-    if (match && match[1]) {
-      const videoId = match[1]
-      return `https://www.youtube-nocookie.com/embed/${videoId}?modestbranding=1&rel=0&controls=1&fs=1&iv_load_policy=3&showinfo=0&color=white`
-    }
-    return url
-  }
-
   if (isLoading) {
     return (
-      <section className="py-20 bg-linear-to-br from-coffee-light to-amber-50">
-        <div className="container mx-auto px-4 text-center">
-          <div className="loading loading-spinner loading-lg text-coffee-brown mb-4"></div>
-          <p className="text-coffee-dark text-lg">Loading Videos...</p>
+      <section id="videos" className="py-20 bg-linear-to-br from-white to-amber-50">
+        <div className="container mx-auto px-4">
+          <div className="text-center mb-12 space-y-4">
+            <div className="skeleton w-20 h-20 rounded-full mx-auto"></div>
+            <div className="skeleton h-10 w-64 mx-auto"></div>
+            <div className="skeleton h-5 w-96 max-w-full mx-auto"></div>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            {[0, 1].map((i) => (
+              <div key={i} className="card bg-white border-2 border-coffee-light/50 rounded-2xl overflow-hidden shadow">
+                <div className="skeleton aspect-video w-full rounded-none"></div>
+                <div className="p-6 space-y-3">
+                  <div className="skeleton h-7 w-3/4"></div>
+                  <div className="skeleton h-4 w-full"></div>
+                  <div className="skeleton h-4 w-2/3"></div>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
     )
@@ -108,77 +115,125 @@ export default function Videos() {
           className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-16"
         >
           {videos.length > 0 ? (
-            videos.map((video, index) => (
-              <motion.div
-                key={video._id}
-                variants={{
-                  hidden: { y: 50, opacity: 0 },
-                  visible: { y: 0, opacity: 1, transition: { duration: 0.7, ease: easeOut } }
-                }}
-                whileHover={{ y: -10, scale: 1.02 }}
-                className="group cursor-pointer"
-              >
-                <div className="card bg-white/90 backdrop-blur-sm border-2 border-coffee-light/50 rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-500 overflow-hidden h-full">
-                  <div className="relative">
-                    <div className="relative aspect-video bg-black rounded-t-2xl overflow-hidden">
-                      <div className="absolute top-3 left-3 z-30 pointer-events-none">
-                        <div className="bg-coffee-brown backdrop-blur-lg rounded-xl p-1 flex items-center gap-3 shadow-2xl border border-white/50">
-                          <Image
-                            src="/logo.png"
-                            alt="logo"
-                            width={45}
-                            height={45}
-                            className="rounded-md"
-                          />
+            videos.map((video) => {
+              const parsed = parseVideoUrl(video.url, video.embedType === 'link' ? 'link' : 'embed')
+
+              return (
+                <motion.div
+                  key={video._id}
+                  variants={{
+                    hidden: { y: 50, opacity: 0 },
+                    visible: { y: 0, opacity: 1, transition: { duration: 0.7, ease: easeOut } }
+                  }}
+                  whileHover={{ y: -10, scale: 1.02 }}
+                  className="group"
+                >
+                  <div className="card bg-white/90 backdrop-blur-sm border-2 border-coffee-light/50 rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-500 overflow-hidden h-full">
+                    <div className="relative">
+                      <div className="relative aspect-video bg-black rounded-t-2xl overflow-hidden">
+                        <div className="absolute top-3 left-3 z-30 pointer-events-none">
+                          <div className="bg-coffee-brown backdrop-blur-lg rounded-xl p-1 flex items-center gap-3 shadow-2xl border border-white/50">
+                            <Image
+                              src="/logo.png"
+                              alt="logo"
+                              width={45}
+                              height={45}
+                              className="rounded-md"
+                            />
+                          </div>
                         </div>
+
+                        {parsed.kind === 'iframe' && parsed.youtubeId ? (
+                          <div className="absolute inset-0 w-full h-full">
+                            <CoffeeYouTubePlayer
+                              videoId={parsed.youtubeId}
+                              poster={parsed.thumbnailUrl}
+                              title={video.title}
+                            />
+                          </div>
+                        ) : parsed.kind === 'iframe' && parsed.embedUrl ? (
+                          <iframe
+                            src={parsed.embedUrl}
+                            loading="lazy"
+                            title={video.title}
+                            className="absolute inset-0 w-full h-full"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            allowFullScreen
+                            style={{ border: 'none' }}
+                          />
+                        ) : parsed.kind === 'video' && parsed.embedUrl ? (
+                          <div className="absolute inset-0 w-full h-full">
+                            <CoffeeVideoPlayer
+                              src={parsed.embedUrl}
+                              poster={parsed.thumbnailUrl}
+                              title={video.title}
+                            />
+                          </div>
+                        ) : (
+                          <a
+                            href={video.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="absolute inset-0 w-full h-full flex flex-col items-center justify-center bg-linear-to-br from-coffee-dark via-coffee-brown to-amber-900 text-white p-6 text-center"
+                          >
+                            {parsed.thumbnailUrl && (
+                              <Image
+                                src={parsed.thumbnailUrl}
+                                alt={video.title}
+                                fill
+                                sizes="(max-width: 1024px) 100vw, 50vw"
+                                className="object-cover opacity-40"
+                              />
+                            )}
+                            <div className="relative z-10 flex flex-col items-center gap-3">
+                              <div className="w-16 h-16 rounded-full bg-white/20 backdrop-blur-sm border border-white/40 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <FaPlay className="text-white text-2xl ml-1" />
+                              </div>
+                              <span className="badge bg-black/50 text-white border-white/30 px-3 py-2">
+                                Watch on {parsed.platform}
+                              </span>
+                            </div>
+                          </a>
+                        )}
+
+                        {/* Animated Bottom Bar */}
+                        <div className="absolute bottom-0 left-0 right-0 h-1 bg-linear-to-r from-coffee-brown via-amber-600 to-coffee-brown transform scale-x-0 group-hover:scale-x-100 transition-transform duration-700 origin-left" />
                       </div>
 
-                      <iframe
-                        src={getEmbedUrl(video.url)}
-                        className="absolute inset-0 w-full h-full"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                        style={{ border: 'none' }}
-                      />
+                      {/* Video Info */}
+                      <div className="p-6 space-y-4">
+                        <h3 className="text-2xl font-bold text-coffee-dark group-hover:text-coffee-brown transition-colors duration-300 line-clamp-2">
+                          {video.title}
+                        </h3>
 
-                      {/* Animated Bottom Bar */}
-                      <div className="absolute bottom-0 left-0 right-0 h-1 bg-linear-to-r from-coffee-brown via-amber-600 to-coffee-brown transform scale-x-0 group-hover:scale-x-100 transition-transform duration-700 origin-left" />
-                    </div>
+                        <p className="text-coffee-medium leading-relaxed line-clamp-3">
+                          {video.description}
+                        </p>
 
-                    {/* Video Info */}
-                    <div className="p-6 space-y-4">
-                      <h3 className="text-2xl font-bold text-coffee-dark group-hover:text-coffee-brown transition-colors duration-300 line-clamp-2">
-                        {video.title}
-                      </h3>
-
-                      <p className="text-coffee-medium leading-relaxed line-clamp-3">
-                        {video.description}
-                      </p>
-
-                      <div className="flex items-center justify-between pt-4 border-t border-coffee-light/50">
-                        <div className="flex items-center  text-coffee-medium">
-                          <div className="flex items-center gap-2">
-                            <FaEye className="text-coffee-brown" />
-                            <span className="text-sm font-medium  whitespace-nowrap">Watch Now</span>
+                        <div className="flex items-center justify-between pt-4 border-t border-coffee-light/50">
+                          <div className="flex items-center text-coffee-medium">
+                            <div className="flex items-center gap-2">
+                              <FaEye className="text-coffee-brown" />
+                              <span className="text-sm font-medium whitespace-nowrap">{parsed.platform}</span>
+                            </div>
                           </div>
 
+                          <motion.button
+                            whileHover={{ scale: 1.08 }}
+                            whileTap={{ scale: 0.95 }}
+                            onClick={() => window.open(video.url, '_blank', 'noopener,noreferrer')}
+                            className="btn btn-sm bg-coffee-brown hover:bg-coffee-dark text-white border-none shadow-lg"
+                          >
+                            <FaExternalLinkAlt className="text-xs" />
+                            <span className="ml-2">Watch Full</span>
+                          </motion.button>
                         </div>
-
-                        <motion.button
-                          whileHover={{ scale: 1.08 }}
-                          whileTap={{ scale: 0.95 }}
-                          onClick={() => window.open(video.url, '_blank')}
-                          className="btn btn-sm bg-coffee-brown hover:bg-coffee-dark text-white border-none shadow-lg"
-                        >
-                          <FaExternalLinkAlt className="text-xs" />
-                          <span className="ml-2">Watch Full</span>
-                        </motion.button>
                       </div>
                     </div>
                   </div>
-                </div>
-              </motion.div>
-            ))
+                </motion.div>
+              )
+            })
           ) : (
             <div className="col-span-2 text-center py-20">
               <div className="text-8xl mb-6">Video Camera</div>

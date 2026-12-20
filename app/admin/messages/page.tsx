@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
+import AdminPageHeader from '@/components/admin/AdminPageHeader'
 import { motion, AnimatePresence } from 'framer-motion'
 import * as FaIcons from 'react-icons/fa'
 
@@ -217,29 +218,10 @@ export default function MessagesPage() {
         <div className="min-h-screen bg-linear-to-br from-coffee-light to-amber-50 p-3 sm:p-4 lg:p-6 xl:p-8">
             <div className="max-w-7xl mx-auto">
                 {/* Header */}
-                <motion.div
-                    initial={{ opacity: 0, y: -20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 sm:mb-8"
-                >
-                    <div className="flex-1 min-w-0">
-                        <h1 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-bold text-coffee-dark mb-2 sm:mb-3 leading-tight">
-                            Contact Messages
-                        </h1>
-                        <p className="text-coffee-medium text-base sm:text-lg lg:text-xl leading-relaxed">
-                            Manage and respond to messages from your visitors
-                        </p>
-                    </div>
-                    <motion.button
-                        whileHover={{ scale: 1.05 }}
-                        whileTap={{ scale: 0.95 }}
-                        onClick={() => router.push('/admin/dashboard')}
-                        className="btn bg-coffee-brown hover:bg-coffee-dark text-white border-none w-full sm:w-auto flex items-center justify-center sm:justify-start text-sm sm:text-base"
-                    >
-                        <FaIcons.FaArrowLeft className="mr-2 shrink-0" />
-                        <span className="truncate">Back to Dashboard</span>
-                    </motion.button>
-                </motion.div>
+                <AdminPageHeader
+          title="Contact Messages"
+          subtitle="Manage and respond to visitor messages"
+        />
 
                 {/* Notification */}
                 <AnimatePresence>
@@ -252,8 +234,8 @@ export default function MessagesPage() {
                         >
                             <div className={`alert backdrop-blur-sm border-2 ${
                                 notification.type === 'success' 
-                                    ? 'bg-green-500/40 border-green-400/50 text-green-100' 
-                                    : 'bg-red-500/40 border-red-400/50 text-red-100'
+                                    ? 'bg-green-600 border-green-700 text-white' 
+                                    : 'bg-red-600 border-red-700 text-white'
                             } shadow-lg rounded-lg sm:rounded-xl`}>
                                 <div className="flex items-center gap-2 sm:gap-3">
                                     {notification.type === 'success' ? (
@@ -272,20 +254,20 @@ export default function MessagesPage() {
                 <motion.div
                     initial={{ opacity: 0, y: 30 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6 mb-6 sm:mb-8"
+                    className="grid grid-cols-4 gap-2 sm:gap-4 mb-4 sm:mb-6"
                 >
                     {/* Total Messages */}
                     <motion.div
                         whileHover={{ y: -3, scale: 1.02 }}
                         className="card bg-white/80 backdrop-blur-sm border-2 border-coffee-light shadow-coffee rounded-xl sm:rounded-2xl"
                     >
-                        <div className="card-body p-3 sm:p-4 lg:p-6">
+                        <div className="card-body p-2 sm:p-4 lg:p-5">
                             <div className="flex items-center justify-between">
                                 <div className="min-w-0">
                                     <p className="text-coffee-medium text-xs sm:text-sm font-semibold truncate">Total Messages</p>
                                     <p className="text-xl sm:text-2xl lg:text-3xl font-bold text-coffee-dark">{stats.total}</p>
                                 </div>
-                                <div className="w-8 h-8 sm:w-10 sm:h-10 lg:w-12 lg:h-12 bg-coffee-brown rounded-lg sm:rounded-xl flex items-center justify-center shrink-0">
+                                <div className="hidden sm:flex w-9 h-9 lg:w-11 lg:h-11 bg-coffee-brown rounded-lg sm:rounded-xl flex items-center justify-center shrink-0">
                                     <FaIcons.FaEnvelope className="text-white text-sm sm:text-base lg:text-xl" />
                                 </div>
                             </div>
@@ -297,13 +279,13 @@ export default function MessagesPage() {
                         whileHover={{ y: -3, scale: 1.02 }}
                         className="card bg-white/80 backdrop-blur-sm border-2 border-blue-200 shadow-coffee rounded-xl sm:rounded-2xl"
                     >
-                        <div className="card-body p-3 sm:p-4 lg:p-6">
+                        <div className="card-body p-2 sm:p-4 lg:p-5">
                             <div className="flex items-center justify-between">
                                 <div className="min-w-0">
                                     <p className="text-blue-600 text-xs sm:text-sm font-semibold truncate">New Messages</p>
                                     <p className="text-xl sm:text-2xl lg:text-3xl font-bold text-blue-600">{stats.new}</p>
                                 </div>
-                                <div className="w-8 h-8 sm:w-10 sm:h-10 lg:w-12 lg:h-12 bg-blue-500 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0">
+                                <div className="hidden sm:flex w-9 h-9 lg:w-11 lg:h-11 bg-blue-500 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0">
                                     <FaIcons.FaEnvelope className="text-white text-sm sm:text-base lg:text-xl" />
                                 </div>
                             </div>
@@ -315,13 +297,13 @@ export default function MessagesPage() {
                         whileHover={{ y: -3, scale: 1.02 }}
                         className="card bg-white/80 backdrop-blur-sm border-2 border-cyan-200 shadow-coffee rounded-xl sm:rounded-2xl"
                     >
-                        <div className="card-body p-3 sm:p-4 lg:p-6">
+                        <div className="card-body p-2 sm:p-4 lg:p-5">
                             <div className="flex items-center justify-between">
                                 <div className="min-w-0">
                                     <p className="text-cyan-600 text-xs sm:text-sm font-semibold truncate">Read Messages</p>
                                     <p className="text-xl sm:text-2xl lg:text-3xl font-bold text-cyan-600">{stats.read}</p>
                                 </div>
-                                <div className="w-8 h-8 sm:w-10 sm:h-10 lg:w-12 lg:h-12 bg-cyan-500 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0">
+                                <div className="hidden sm:flex w-9 h-9 lg:w-11 lg:h-11 bg-cyan-500 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0">
                                     <FaIcons.FaEnvelopeOpen className="text-white text-sm sm:text-base lg:text-xl" />
                                 </div>
                             </div>
@@ -333,13 +315,13 @@ export default function MessagesPage() {
                         whileHover={{ y: -3, scale: 1.02 }}
                         className="card bg-white/80 backdrop-blur-sm border-2 border-green-200 shadow-coffee rounded-xl sm:rounded-2xl"
                     >
-                        <div className="card-body p-3 sm:p-4 lg:p-6">
+                        <div className="card-body p-2 sm:p-4 lg:p-5">
                             <div className="flex items-center justify-between">
                                 <div className="min-w-0">
                                     <p className="text-green-600 text-xs sm:text-sm font-semibold truncate">Replied</p>
                                     <p className="text-xl sm:text-2xl lg:text-3xl font-bold text-green-600">{stats.replied}</p>
                                 </div>
-                                <div className="w-8 h-8 sm:w-10 sm:h-10 lg:w-12 lg:h-12 bg-green-500 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0">
+                                <div className="hidden sm:flex w-9 h-9 lg:w-11 lg:h-11 bg-green-500 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0">
                                     <FaIcons.FaCheckCircle className="text-white text-sm sm:text-base lg:text-xl" />
                                 </div>
                             </div>
@@ -442,7 +424,7 @@ export default function MessagesPage() {
                                     <div className="flex items-start justify-between gap-3 sm:gap-4">
                                         <div className="flex-1 min-w-0">
                                             <div className="flex items-start gap-3 sm:gap-4 mb-3">
-                                                <div className="w-8 h-8 sm:w-10 sm:h-10 lg:w-12 lg:h-12 bg-coffee-brown rounded-lg sm:rounded-xl flex items-center justify-center shrink-0">
+                                                <div className="hidden sm:flex w-9 h-9 lg:w-11 lg:h-11 bg-coffee-brown rounded-lg sm:rounded-xl flex items-center justify-center shrink-0">
                                                     <FaIcons.FaUser className="text-white text-xs sm:text-sm lg:text-lg" />
                                                 </div>
                                                 <div className="flex-1 min-w-0">

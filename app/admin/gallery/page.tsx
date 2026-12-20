@@ -7,9 +7,11 @@ import { z } from 'zod'
 import Swal from 'sweetalert2'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
+import AdminPageHeader from '@/components/admin/AdminPageHeader'
 import Image from 'next/image'
 import { motion, AnimatePresence } from 'framer-motion'
 import * as FaIcons from 'react-icons/fa'
+import AdminModal from '@/components/admin/AdminModal'
 
 const addGallerySchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -28,17 +30,18 @@ type GalleryItem = {
   cloudinaryId: string
 }
 
-type FormData = {
+type GalleryFormData = {
   title: string
   image?: FileList
 }
 
 export default function GalleryManager() {
-  const { data: session, status } = useSession()
+  const { status } = useSession()
   const router = useRouter()
   const [gallery, setGallery] = useState<GalleryItem[]>([])
   const [uploading, setUploading] = useState(false)
   const [editingItem, setEditingItem] = useState<GalleryItem | null>(null)
+  const [isModalOpen, setIsModalOpen] = useState(false)
   const [previewImage, setPreviewImage] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -47,76 +50,77 @@ export default function GalleryManager() {
     handleSubmit,
     reset,
     watch,
-    setValue,
     formState: { errors }
-  } = useForm<FormData>({
-    resolver: zodResolver(editingItem ? editGallerySchema : addGallerySchema)
+  } = useForm<GalleryFormData>({
+    resolver: zodResolver(editingItem ? editGallerySchema : addGallerySchema),
+    defaultValues: { title: '' }
   })
 
   const watchImage = watch('image')
 
   useEffect(() => {
     if (watchImage && watchImage.length > 0) {
-      const file = watchImage[0]
-      const imageUrl = URL.createObjectURL(file)
+      const imageUrl = URL.createObjectURL(watchImage[0])
       setPreviewImage(imageUrl)
-      
-      return () => {
-        URL.revokeObjectURL(imageUrl)
-      }
-    } else {
-      setPreviewImage(null)
-    }
-  }, [watchImage])
-
-  useEffect(() => {
-    if (status === 'unauthenticated') {
-      router.push('/login')
-    } else if (status === 'authenticated') {
-      fetchGallery()
-    }
-  }, [status, router])
-
-  useEffect(() => {
-    if (editingItem) {
-      setValue('title', editingItem.title)
+      return () => URL.revokeObjectURL(imageUrl)
+    } else if (editingItem) {
       setPreviewImage(editingItem.imageUrl)
     } else {
-      reset()
       setPreviewImage(null)
     }
-  }, [editingItem, setValue, reset])
+  }, [watchImage, editingItem])
+
+  useEffect(() => {
+    if (status === 'unauthenticated') router.push('/login')
+    else if (status === 'authenticated') fetchGallery()
+  }, [status, router])
 
   const fetchGallery = async () => {
     try {
       const response = await fetch('/api/gallery')
       if (!response.ok) throw new Error('Failed to fetch gallery')
-      const data = await response.json()
-      setGallery(data)
+      setGallery(await response.json())
     } catch (error) {
       console.error('Error fetching gallery:', error)
       Swal.fire('Error!', 'Failed to fetch gallery items', 'error')
     }
   }
 
-  const onSubmit = async (data: FormData) => {
+  const openAddModal = () => {
+    setEditingItem(null)
+    reset({ title: '', image: undefined })
+    setPreviewImage(null)
+    if (fileInputRef.current) fileInputRef.current.value = ''
+    setIsModalOpen(true)
+  }
+
+  const openEditModal = (item: GalleryItem) => {
+    setEditingItem(item)
+    reset({ title: item.title, image: undefined })
+    setPreviewImage(item.imageUrl)
+    if (fileInputRef.current) fileInputRef.current.value = ''
+    setIsModalOpen(true)
+  }
+
+  const closeModal = () => {
+    setIsModalOpen(false)
+    setEditingItem(null)
+    reset({ title: '', image: undefined })
+    setPreviewImage(null)
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
+  const onSubmit = async (data: GalleryFormData) => {
     try {
       setUploading(true)
-
       const formData = new FormData()
       formData.append('title', data.title)
-      if (data.image && data.image[0]) {
-        formData.append('image', data.image[0])
-      }
+      if (data.image && data.image[0]) formData.append('image', data.image[0])
 
-      const url = editingItem ? `/api/gallery/${editingItem._id}` : '/api/gallery'
+      const url = editingItem?._id ? `/api/gallery/${editingItem._id}` : '/api/gallery'
       const method = editingItem ? 'PUT' : 'POST'
 
-      const response = await fetch(url, {
-        method,
-        body: formData
-      })
-
+      const response = await fetch(url, { method, body: formData })
       if (!response.ok) throw new Error(`Failed to ${editingItem ? 'update' : 'upload'} image`)
 
       Swal.fire({
@@ -125,13 +129,7 @@ export default function GalleryManager() {
         icon: 'success',
         confirmButtonColor: '#6F4E37'
       })
-
-      setEditingItem(null)
-      reset()
-      setPreviewImage(null)
-      if (fileInputRef.current) {
-        fileInputRef.current.value = ''
-      }
+      closeModal()
       fetchGallery()
     } catch (error) {
       console.error('Error saving image:', error)
@@ -154,37 +152,20 @@ export default function GalleryManager() {
       showCancelButton: true,
       confirmButtonColor: '#6F4E37',
       cancelButtonColor: '#d33',
-      confirmButtonText: 'Yes, delete it!',
-      background: '#fff',
-      color: '#333'
+      confirmButtonText: 'Yes, delete it!'
     })
 
     if (result.isConfirmed) {
       try {
-        const response = await fetch(`/api/gallery/${id}`, { method: 'DELETE' })
-        if (!response.ok) throw new Error('Failed to delete image')
-        
-        Swal.fire({
-          title: 'Deleted!',
-          text: 'Image has been deleted.',
-          icon: 'success',
-          confirmButtonColor: '#6F4E37'
-        })
+        const res = await fetch(`/api/gallery/${id}`, { method: 'DELETE' })
+        if (!res.ok) throw new Error('Failed to delete image')
+        Swal.fire({ title: 'Deleted!', text: 'Image has been deleted.', icon: 'success', confirmButtonColor: '#6F4E37' })
         fetchGallery()
       } catch (error) {
         console.error('Error deleting image:', error)
-        Swal.fire({
-          title: 'Error!',
-          text: 'Failed to delete image',
-          icon: 'error',
-          confirmButtonColor: '#d33'
-        })
+        Swal.fire({ title: 'Error!', text: 'Failed to delete image', icon: 'error', confirmButtonColor: '#d33' })
       }
     }
-  }
-
-  const handleFileClick = () => {
-    fileInputRef.current?.click()
   }
 
   if (status === 'loading') {
@@ -200,283 +181,149 @@ export default function GalleryManager() {
 
   return (
     <div className="min-h-screen bg-linear-to-br from-coffee-light to-amber-50 p-3 sm:p-4 lg:p-6 xl:p-8">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 sm:mb-8"
-        >
-          <div className="flex-1 min-w-0">
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-bold text-coffee-dark mb-2 sm:mb-3 leading-tight">
-              Gallery Manager
-            </h1>
-            <p className="text-coffee-medium text-base sm:text-lg lg:text-xl leading-relaxed">
-              Upload and manage your gallery images
-            </p>
-          </div>
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={() => router.push('/admin/dashboard')}
-            className="btn bg-coffee-brown hover:bg-coffee-dark text-white border-none w-full sm:w-auto flex items-center justify-center sm:justify-start text-sm sm:text-base"
-          >
-            <FaIcons.FaArrowLeft className="mr-2 shrink-0" />
-            <span className="truncate">Back to Dashboard</span>
-          </motion.button>
-        </motion.div>
+      <div className="max-w-6xl mx-auto">
+        <AdminPageHeader
+          title="Gallery Manager"
+          subtitle="Upload and manage your gallery images"
+          addLabel="Add Image"
+          onAdd={openAddModal}
+        />
 
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6 lg:gap-8">
-          {/* Upload Form */}
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="card bg-white/80 backdrop-blur-sm shadow-coffee border-2 border-coffee-light rounded-xl lg:rounded-2xl order-2 xl:order-1"
-          >
-            <div className="card-body p-4 sm:p-6 lg:p-8">
-              <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold text-coffee-dark mb-4 sm:mb-6 flex items-center gap-2 sm:gap-3">
-                <FaIcons.FaUpload className="text-coffee-brown text-lg sm:text-xl lg:text-2xl" />
-                {editingItem ? 'Edit Image' : 'Add New Image'}
+        <div className="card bg-white/90 backdrop-blur-sm shadow-coffee border-2 border-coffee-light rounded-xl lg:rounded-2xl">
+          <div className="card-body p-4 sm:p-6">
+            <div className="flex items-center justify-between gap-3 mb-4 sm:mb-6">
+              <h2 className="text-lg sm:text-2xl font-bold text-coffee-dark flex items-center gap-2">
+                <FaIcons.FaImages className="text-coffee-brown text-base sm:text-xl" />
+                Gallery Images
               </h2>
-
-              <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 sm:space-y-6">
-                {/* Title Input */}
-                <div>
-                  <label className="block text-coffee-dark font-semibold mb-2 sm:mb-3 text-sm sm:text-base">
-                    Image Title *
-                  </label>
-                  <input
-                    type="text"
-                    {...register('title')}
-                    className={`input input-bordered w-full bg-white/50 backdrop-blur-sm text-sm sm:text-base ${
-                      errors.title ? 'input-error border-2' : 'border-coffee-light'
-                    } rounded-lg sm:rounded-xl focus:border-coffee-brown focus:ring-2 focus:ring-coffee-brown/20`}
-                    placeholder="e.g., Beautiful Latte Art"
-                  />
-                  {errors.title && (
-                    <motion.p
-                      initial={{ opacity: 0, y: -10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="text-red-500 text-xs sm:text-sm mt-1 sm:mt-2 flex items-center gap-1 sm:gap-2"
-                    >
-                      <FaIcons.FaExclamationTriangle className="shrink-0" />
-                      {errors.title.message}
-                    </motion.p>
-                  )}
-                </div>
-
-                {/* Image Upload */}
-                <div>
-                  <label className="block text-coffee-dark font-semibold mb-2 sm:mb-3 text-sm sm:text-base">
-                    Select Image {editingItem ? '(Optional - keep current image)' : '*'}
-                  </label>
-                  
-                  {/* Custom File Upload */}
-                  <div
-                    onClick={handleFileClick}
-                    className={`border-2 border-dashed rounded-xl sm:rounded-2xl p-4 sm:p-6 lg:p-8 text-center cursor-pointer transition-all duration-300 ${
-                      errors.image 
-                        ? 'border-red-300 bg-red-50' 
-                        : 'border-coffee-light bg-white/50 hover:border-coffee-brown hover:bg-coffee-light/30'
-                    }`}
-                  >
-                    <input
-                      type="file"
-                      accept="image/*"
-                      {...register('image')}
-                      ref={(e) => {
-                        register('image').ref(e)
-                        if (e) fileInputRef.current = e
-                      }}
-                      className="hidden"
-                    />
-                    
-                    <div className="space-y-3 sm:space-y-4">
-                      <div className="w-12 h-12 sm:w-16 sm:h-16 bg-coffee-brown rounded-xl sm:rounded-2xl flex items-center justify-center mx-auto">
-                        <FaIcons.FaCloudUploadAlt className="text-white text-xl sm:text-2xl" />
-                      </div>
-                      
-                      <div>
-                        <p className="text-coffee-dark font-semibold mb-1 sm:mb-2 text-sm sm:text-base">
-                          Click to upload your image
-                        </p>
-                        <p className="text-coffee-medium text-xs sm:text-sm">
-                          PNG, JPG, WEBP up to 10MB
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {errors.image && (
-                    <motion.p
-                      initial={{ opacity: 0, y: -10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="text-red-500 text-xs sm:text-sm mt-1 sm:mt-2 flex items-center gap-1 sm:gap-2"
-                    >
-                      <FaIcons.FaExclamationTriangle className="shrink-0" />
-                      {errors.image.message as string}
-                    </motion.p>
-                  )}
-                </div>
-
-                {/* Image Preview */}
-                <AnimatePresence>
-                  {previewImage && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      exit={{ opacity: 0, height: 0 }}
-                      className="space-y-2 sm:space-y-3"
-                    >
-                      <label className="block text-coffee-dark font-semibold text-sm sm:text-base">
-                        Image Preview
-                      </label>
-                      <div className="relative rounded-lg sm:rounded-xl overflow-hidden border-2 border-coffee-light bg-white/50">
-                        <Image
-                          src={previewImage}
-                          alt="Preview"
-                          width={400}
-                          height={300}
-                          className="w-full h-40 sm:h-48 object-cover"
-                        />
-                        <div className="absolute inset-0 bg-black/0 hover:bg-black/10 transition-all duration-300 flex items-center justify-center">
-                          <FaIcons.FaEye className="text-white text-xl sm:text-2xl opacity-0 hover:opacity-100 transition-opacity duration-300" />
-                        </div>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                {/* Action Buttons */}
-                <div className="flex gap-4">
-                  <motion.button
-                    type="submit"
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                    disabled={uploading}
-                    className="btn flex-1 bg-coffee-brown hover:bg-coffee-dark border-none text-white text-sm sm:text-base py-3 sm:py-4 rounded-lg sm:rounded-xl disabled:bg-coffee-medium transition-all duration-300"
-                  >
-                    {uploading ? (
-                      <div className="flex items-center gap-2 sm:gap-3 justify-center">
-                        <div className="loading loading-spinner loading-xs sm:loading-sm"></div>
-                        {editingItem ? 'Updating...' : 'Uploading Image...'}
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-2 sm:gap-3 justify-center">
-                        <FaIcons.FaCheck className="shrink-0" />
-                        {editingItem ? 'Update Image' : 'Upload Image'}
-                      </div>
-                    )}
-                  </motion.button>
-
-                  {editingItem && (
-                    <motion.button
-                      type="button"
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                      onClick={() => setEditingItem(null)}
-                      className="btn btn-ghost text-coffee-dark border-coffee-light hover:bg-coffee-light text-sm sm:text-base py-3 sm:py-4 rounded-lg sm:rounded-xl"
-                    >
-                      Cancel
-                    </motion.button>
-                  )}
-                </div>
-              </form>
+              <span className="badge bg-coffee-brown text-white px-3 py-2 text-xs sm:text-sm">
+                {gallery.length} {gallery.length === 1 ? 'item' : 'items'}
+              </span>
             </div>
-          </motion.div>
 
-          {/* Gallery List */}
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="card bg-white/80 backdrop-blur-sm shadow-coffee border-2 border-coffee-light rounded-xl lg:rounded-2xl order-1 xl:order-2"
-          >
-            <div className="card-body p-4 sm:p-6 lg:p-8">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-0 mb-4 sm:mb-6">
-                <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold text-coffee-dark flex items-center gap-2 sm:gap-3">
-                  <FaIcons.FaImages className="text-coffee-brown text-lg sm:text-xl lg:text-2xl" />
-                  Gallery Images
-                </h2>
-                <span className="badge bg-coffee-brown text-white px-2 sm:px-3 py-1 sm:py-2 text-xs sm:text-sm">
-                  {gallery.length} items
-                </span>
+            {gallery.length === 0 ? (
+              <div className="text-center py-10">
+                <FaIcons.FaImages className="text-coffee-medium text-5xl mx-auto mb-3" />
+                <p className="text-coffee-dark font-semibold text-base sm:text-lg">No images uploaded yet</p>
+                <button type="button" onClick={openAddModal} className="btn bg-coffee-brown hover:bg-coffee-dark text-white border-none btn-sm mt-4">
+                  <FaIcons.FaPlus className="mr-1" /> Upload First Image
+                </button>
               </div>
-
-              <div className="space-y-3 sm:space-y-4 max-h-[500px] sm:max-h-[600px] overflow-y-auto">
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <AnimatePresence>
                   {gallery.map((item, index) => (
                     <motion.div
                       key={item._id || `gallery-${index}`}
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -20 }}
-                      transition={{ delay: index * 0.1 }}
-                      className="flex items-center gap-3 sm:gap-4 p-3 sm:p-4 bg-white/50 rounded-lg sm:rounded-xl border border-coffee-light hover:shadow-coffee transition-all duration-300"
+                      initial={{ opacity: 0, scale: 0.95 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.95 }}
+                      className="card bg-white border border-coffee-light rounded-xl overflow-hidden shadow-sm hover:shadow-coffee transition-all"
                     >
-                      <div className="relative w-12 h-12 sm:w-16 sm:h-16 rounded-lg overflow-hidden shrink-0">
+                      <figure className="relative h-44 bg-coffee-light/30">
                         <Image
                           src={item.imageUrl}
                           alt={item.title}
                           fill
                           className="object-cover"
-                          sizes="(max-width: 640px) 48px, 64px"
+                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                         />
-                      </div>
-                      
-                      <div className="grow min-w-0 space-y-1">
-                        <h3 className="font-semibold text-coffee-dark text-sm sm:text-base truncate">
+                      </figure>
+                      <div className="p-3 sm:p-4 flex items-center justify-between gap-2">
+                        <h3 className="font-semibold text-coffee-dark text-sm sm:text-base truncate flex-1">
                           {item.title}
                         </h3>
-                        <p className="text-coffee-medium text-xs sm:text-sm truncate">
-                          {item.imageUrl.split('/').pop()}
-                        </p>
-                      </div>
-
-                      <div className="flex gap-2 shrink-0">
-                        <motion.button
-                          whileHover={{ scale: 1.05 }}
-                          whileTap={{ scale: 0.95 }}
-                          onClick={() => setEditingItem(item)}
-                          className="btn btn-sm btn-outline border-coffee-brown text-coffee-dark hover:bg-coffee-brown hover:text-white"
-                          title="Edit image"
-                        >
-                          <FaIcons.FaEdit className="text-xs sm:text-sm" />
-                        </motion.button>
-
-                        <motion.button
-                          whileHover={{ scale: 1.1 }}
-                          whileTap={{ scale: 0.9 }}
-                          onClick={() => item._id && deleteImage(item._id)}
-                          className="btn btn-error btn-sm text-white border-none rounded-lg"
-                          title="Delete image"
-                        >
-                          <FaIcons.FaTrash className="text-xs sm:text-sm" />
-                        </motion.button>
+                        <div className="flex gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(item)}
+                            className="btn btn-sm bg-coffee-light border-coffee-light text-coffee-dark hover:bg-coffee-brown hover:text-white"
+                            title="Edit image"
+                          >
+                            <FaIcons.FaEdit className="text-xs sm:text-sm" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => item._id && deleteImage(item._id)}
+                            className="btn btn-error btn-sm text-white border-none"
+                            title="Delete image"
+                          >
+                            <FaIcons.FaTrash className="text-xs sm:text-sm" />
+                          </button>
+                        </div>
                       </div>
                     </motion.div>
                   ))}
                 </AnimatePresence>
-
-                {gallery.length === 0 && (
-                  <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    className="text-center py-8 sm:py-12"
-                  >
-                    <FaIcons.FaImages className="text-coffee-medium text-4xl sm:text-6xl mx-auto mb-3 sm:mb-4" />
-                    <p className="text-coffee-medium text-base sm:text-lg">
-                      No images uploaded yet
-                    </p>
-                    <p className="text-coffee-light text-xs sm:text-sm mt-1 sm:mt-2">
-                      Upload your first image using the form
-                    </p>
-                  </motion.div>
-                )}
               </div>
-            </div>
-          </motion.div>
+            )}
+          </div>
         </div>
       </div>
+
+      <AdminModal
+        isOpen={isModalOpen}
+        onClose={closeModal}
+        title={editingItem ? 'Edit Image' : 'Add New Image'}
+        icon={<FaIcons.FaUpload />}
+      >
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <div>
+            <label className="block text-coffee-dark font-semibold mb-1.5 text-sm sm:text-base">
+              Image Title *
+            </label>
+            <input
+              type="text"
+              {...register('title')}
+              className={`input input-bordered w-full bg-white text-coffee-dark text-sm sm:text-base rounded-xl ${errors.title ? 'input-error border-2' : 'border-coffee-medium/40'}`}
+              placeholder="e.g., Beautiful Latte Art"
+            />
+            {errors.title && <p className="text-red-500 text-xs mt-1">{errors.title.message}</p>}
+          </div>
+
+          <div>
+            <label className="block text-coffee-dark font-semibold mb-1.5 text-sm sm:text-base">
+              Select Image {editingItem ? '(Optional - keep current)' : '*'}
+            </label>
+            <div
+              onClick={() => fileInputRef.current?.click()}
+              className={`border-2 border-dashed rounded-xl p-5 text-center cursor-pointer transition-all ${
+                errors.image ? 'border-red-300 bg-red-50' : 'border-coffee-light bg-coffee-light/20 hover:border-coffee-brown'
+              }`}
+            >
+              <input
+                type="file"
+                accept="image/*"
+                {...register('image')}
+                ref={(e) => {
+                  register('image').ref(e)
+                  if (e) fileInputRef.current = e
+                }}
+                className="hidden"
+              />
+              <FaIcons.FaCloudUploadAlt className="text-coffee-brown text-3xl mx-auto mb-2" />
+              <p className="text-coffee-dark font-semibold text-sm">Click to choose image</p>
+              <p className="text-coffee-medium text-xs mt-0.5">PNG, JPG, WEBP up to 10MB</p>
+            </div>
+            {errors.image && <p className="text-red-500 text-xs mt-1">{errors.image.message as string}</p>}
+          </div>
+
+          {previewImage && (
+            <div className="relative rounded-xl overflow-hidden border border-coffee-light bg-white">
+              <Image src={previewImage} alt="Preview" width={400} height={260} className="w-full h-44 object-cover" />
+            </div>
+          )}
+
+          <div className="flex flex-col-reverse sm:flex-row gap-2 sm:gap-3 pt-2">
+            <button type="button" onClick={closeModal} className="btn btn-ghost text-coffee-dark border border-coffee-light hover:bg-coffee-light w-full sm:w-auto">
+              Cancel
+            </button>
+            <button type="submit" disabled={uploading} className="btn w-full sm:flex-1 bg-coffee-brown hover:bg-coffee-dark border-none text-white">
+              {uploading ? 'Uploading...' : editingItem ? 'Update Image' : 'Upload Image'}
+            </button>
+          </div>
+        </form>
+      </AdminModal>
     </div>
   )
 }

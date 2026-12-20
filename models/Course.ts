@@ -14,4 +14,6 @@ const CourseSchema = new mongoose.Schema({
   timestamps: true
 })
 
+CourseSchema.index({ createdAt: -1 })
+
 export default mongoose.models.Course || mongoose.model('Course', CourseSchema)

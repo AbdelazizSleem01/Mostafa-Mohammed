@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
+import AdminPageHeader from '@/components/admin/AdminPageHeader'
 import { motion, AnimatePresence } from 'framer-motion'
 import * as FaIcons from 'react-icons/fa'
 
@@ -18,6 +19,7 @@ export default function AdminSettings() {
     })
     const [loading, setLoading] = useState(false)
     const [notification, setNotification] = useState<{ type: 'success' | 'error', message: string } | null>(null)
+    const [showPasswords, setShowPasswords] = useState({ current: false, next: false, confirm: false })
 
     useEffect(() => {
         if (status === 'unauthenticated') {
@@ -104,29 +106,10 @@ export default function AdminSettings() {
         <div className="min-h-screen bg-linear-to-br from-coffee-light to-amber-50 p-3 sm:p-4 lg:p-6 xl:p-8">
             <div className="max-w-4xl mx-auto">
                 {/* Header */}
-                <motion.div
-                    initial={{ opacity: 0, y: -20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 sm:mb-8"
-                >
-                    <div className="flex-1 min-w-0">
-                        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-coffee-dark mb-2 sm:mb-3 leading-tight">
-                            Admin Settings
-                        </h1>
-                        <p className="text-coffee-medium text-base sm:text-lg leading-relaxed">
-                            Manage your account settings and security preferences
-                        </p>
-                    </div>
-                    <motion.button
-                        whileHover={{ scale: 1.05 }}
-                        whileTap={{ scale: 0.95 }}
-                        onClick={() => router.push('/admin/dashboard')}
-                        className="btn bg-coffee-brown hover:bg-coffee-dark text-white border-none w-full sm:w-auto flex items-center justify-center sm:justify-start text-sm sm:text-base"
-                    >
-                        <FaIcons.FaArrowLeft className="mr-2 shrink-0" />
-                        <span className="truncate">Back to Dashboard</span>
-                    </motion.button>
-                </motion.div>
+                <AdminPageHeader
+          title="Admin Settings"
+          subtitle="Manage account & security settings"
+        />
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 lg:gap-8">
                     {/* User Profile Card */}
@@ -248,16 +231,24 @@ export default function AdminSettings() {
                                         <div className="relative">
                                             <FaIcons.FaLock className="absolute left-3 sm:left-4 top-1/2 transform -translate-y-1/2 text-coffee-medium z-10 text-sm sm:text-base" />
                                             <input
-                                                type="password"
+                                                type={showPasswords.current ? 'text' : 'password'}
                                                 value={formData.currentPassword}
                                                 onChange={(e) => handleChange('currentPassword', e.target.value)}
-                                                className="input input-bordered w-full pl-9 sm:pl-12 bg-white/50 backdrop-blur-sm border-coffee-light text-sm sm:text-base rounded-lg sm:rounded-xl focus:border-coffee-brown focus:ring-2 focus:ring-coffee-brown/20"
+                                                className="input input-bordered w-full pl-9 sm:pl-12 pr-10 bg-white/50 backdrop-blur-sm border-coffee-light text-sm sm:text-base rounded-lg sm:rounded-xl focus:border-coffee-brown focus:ring-2 focus:ring-coffee-brown/20"
                                                 placeholder="Enter your current password"
                                                 required
                                             />
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowPasswords(p => ({ ...p, current: !p.current }))}
+                                                className="absolute right-3 top-1/2 -translate-y-1/2 text-coffee-medium hover:text-coffee-dark z-10"
+                                                aria-label={showPasswords.current ? 'Hide current password' : 'Show current password'}
+                                            >
+                                                {showPasswords.current ? <FaIcons.FaEyeSlash /> : <FaIcons.FaEye />}
+                                            </button>
                                         </div>
                                         <label className="label p-0 mt-1 sm:mt-2">
-                                            <span className="label-text-alt text-coffee-light text-xs sm:text-sm">
+                                            <span className="label-text-alt text-coffee-medium text-xs sm:text-sm">
                                                 Required to save any changes
                                             </span>
                                         </label>
@@ -271,16 +262,24 @@ export default function AdminSettings() {
                                         <div className="relative">
                                             <FaIcons.FaKey className="absolute left-3 sm:left-4 top-1/2 transform -translate-y-1/2 text-coffee-medium z-10 text-sm sm:text-base" />
                                             <input
-                                                type="password"
+                                                type={showPasswords.next ? 'text' : 'password'}
                                                 value={formData.newPassword}
                                                 onChange={(e) => handleChange('newPassword', e.target.value)}
-                                                className="input input-bordered w-full pl-9 sm:pl-12 bg-white/50 backdrop-blur-sm border-coffee-light text-sm sm:text-base rounded-lg sm:rounded-xl focus:border-coffee-brown focus:ring-2 focus:ring-coffee-brown/20"
+                                                className="input input-bordered w-full pl-9 sm:pl-12 pr-10 bg-white/50 backdrop-blur-sm border-coffee-light text-sm sm:text-base rounded-lg sm:rounded-xl focus:border-coffee-brown focus:ring-2 focus:ring-coffee-brown/20"
                                                 placeholder="Leave blank to keep current password"
                                                 minLength={6}
                                             />
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowPasswords(p => ({ ...p, next: !p.next }))}
+                                                className="absolute right-3 top-1/2 -translate-y-1/2 text-coffee-medium hover:text-coffee-dark z-10"
+                                                aria-label={showPasswords.next ? 'Hide new password' : 'Show new password'}
+                                            >
+                                                {showPasswords.next ? <FaIcons.FaEyeSlash /> : <FaIcons.FaEye />}
+                                            </button>
                                         </div>
                                         <label className="label p-0 mt-1 sm:mt-2">
-                                            <span className="label-text-alt text-coffee-light text-xs sm:text-sm">
+                                            <span className="label-text-alt text-coffee-medium text-xs sm:text-sm">
                                                 Minimum 6 characters
                                             </span>
                                         </label>
@@ -295,13 +294,21 @@ export default function AdminSettings() {
                                             <div className="relative">
                                                 <FaIcons.FaCheckCircle className="absolute left-3 sm:left-4 top-1/2 transform -translate-y-1/2 text-coffee-medium z-10 text-sm sm:text-base" />
                                                 <input
-                                                    type="password"
+                                                    type={showPasswords.confirm ? 'text' : 'password'}
                                                     value={formData.confirmPassword}
                                                     onChange={(e) => handleChange('confirmPassword', e.target.value)}
-                                                    className="input input-bordered w-full pl-9 sm:pl-12 bg-white/50 backdrop-blur-sm border-coffee-light text-sm sm:text-base rounded-lg sm:rounded-xl focus:border-coffee-brown focus:ring-2 focus:ring-coffee-brown/20"
+                                                    className="input input-bordered w-full pl-9 sm:pl-12 pr-10 bg-white/50 backdrop-blur-sm border-coffee-light text-sm sm:text-base rounded-lg sm:rounded-xl focus:border-coffee-brown focus:ring-2 focus:ring-coffee-brown/20"
                                                     placeholder="Confirm your new password"
                                                     required={!!formData.newPassword}
                                                 />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowPasswords(p => ({ ...p, confirm: !p.confirm }))}
+                                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-coffee-medium hover:text-coffee-dark z-10"
+                                                    aria-label={showPasswords.confirm ? 'Hide confirm password' : 'Show confirm password'}
+                                                >
+                                                    {showPasswords.confirm ? <FaIcons.FaEyeSlash /> : <FaIcons.FaEye />}
+                                                </button>
                                             </div>
                                         </div>
                                     )}

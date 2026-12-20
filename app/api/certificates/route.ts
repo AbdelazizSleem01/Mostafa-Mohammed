@@ -4,6 +4,11 @@ import dbConnect from '@/lib/dbConnect'
 import Certificate from '@/models/Certificate'
 import { v2 as cloudinary } from 'cloudinary'
 import { authOptions } from '../auth/[...nextauth]/route'
+import {
+  validateImageFile,
+  CLOUDINARY_IMAGE_TRANSFORMATION,
+  PUBLIC_CACHE_HEADERS
+} from '@/lib/security'
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -14,14 +19,11 @@ cloudinary.config({
 export async function GET() {
   try {
     await dbConnect()
-    const certificates = await Certificate.find().sort({ date: -1, createdAt: -1 })
-    return NextResponse.json(certificates)
+    const certificates = await Certificate.find().sort({ date: -1, createdAt: -1 }).limit(100)
+    return NextResponse.json(certificates, { headers: PUBLIC_CACHE_HEADERS })
   } catch (error) {
     console.error('Error fetching certificates:', error)
-    return NextResponse.json(
-      { error: 'Failed to fetch certificates' },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: 'Failed to fetch certificates' }, { status: 500 })
   }
 }
 
@@ -34,34 +36,34 @@ export async function POST(request: NextRequest) {
 
     await dbConnect()
     const formData = await request.formData()
-    const title = formData.get('title') as string
-    const date = formData.get('date') as string
-    const image = formData.get('image') as File
+    const title = typeof formData.get('title') === 'string' ? (formData.get('title') as string).trim() : ''
+    const date = typeof formData.get('date') === 'string' ? (formData.get('date') as string).trim() : ''
+    const image = formData.get('image') as File | null
 
     if (!title || !image) {
-      return NextResponse.json(
-        { error: 'Title and image are required' },
-        { status: 400 }
-      )
+      return NextResponse.json({ error: 'Title and image are required' }, { status: 400 })
     }
 
-    // Convert image to buffer
-    const bytes = await image.arrayBuffer()
-    const buffer = Buffer.from(bytes)
+    const fileError = validateImageFile(image)
+    if (fileError) {
+      return NextResponse.json({ error: fileError }, { status: 400 })
+    }
 
-    // Upload to Cloudinary
-    const uploadResult = await new Promise((resolve, reject) => {
+    const buffer = Buffer.from(await image.arrayBuffer())
+
+    const uploadResult = await new Promise<{ secure_url: string; public_id: string }>((resolve, reject) => {
       cloudinary.uploader.upload_stream(
         {
           resource_type: 'image',
-          folder: 'barista-portfolio/certificates'
+          folder: 'barista-portfolio/certificates',
+          transformation: CLOUDINARY_IMAGE_TRANSFORMATION
         },
         (error, result) => {
-          if (error) reject(error)
+          if (error || !result) reject(error || new Error('Upload failed'))
           else resolve(result)
         }
       ).end(buffer)
-    }) as any
+    })
 
     const certificate = await Certificate.create({
       title,
@@ -73,9 +75,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(certificate, { status: 201 })
   } catch (error) {
     console.error('Error creating certificate:', error)
-    return NextResponse.json(
-      { error: 'Failed to create certificate' },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: 'Failed to create certificate' }, { status: 500 })
   }
 }

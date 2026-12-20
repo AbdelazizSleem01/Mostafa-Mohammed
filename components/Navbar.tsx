@@ -21,12 +21,23 @@ import {
   FaEllipsisH
 } from 'react-icons/fa'
 import Image from 'next/image'
+import { usePathname } from 'next/navigation'
 
 export default function Navbar() {
+  const pathname = usePathname()
   const [isOpen, setIsOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const [activeSection, setActiveSection] = useState('home')
   const [showMoreMenu, setShowMoreMenu] = useState(false)
+
+  useEffect(() => {
+    if (!isOpen) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prev
+    }
+  }, [isOpen])
 
   useEffect(() => {
     const handleScroll = () => {
@@ -98,8 +109,12 @@ export default function Navbar() {
     }
   }
 
+  if (pathname?.startsWith('/admin') || pathname === '/login') {
+    return null
+  }
+
   return (
-    <>
+    <div className="pb-16 sm:pb-24">
       <motion.nav
         initial={{ y: -100 }}
         animate={{ y: 0 }}
@@ -108,8 +123,8 @@ export default function Navbar() {
           : 'bg-transparent py-3'
           }`}
       >
-        <div className="max-w-7xl mx-auto px-4 py-3 sm:px-6 lg:px-3">
-          <div className="flex justify-between items-center h-14 lg:h-16">
+        <div className="max-w-7xl mx-auto px-3 py-1.5 sm:px-6 sm:py-2.5 lg:px-3">
+          <div className="flex justify-between items-center h-12 sm:h-14 lg:h-16">
             {/* Logo */}
             <motion.div
               whileHover={{ scale: 1.05 }}
@@ -118,13 +133,13 @@ export default function Navbar() {
               onClick={() => scrollToSection('#home', 'home')}
             >
               <div className="relative">
-                <div className="w-16 h-14 lg:w-16 lg:h-14 bg-linear-to-br from-coffee-brown to-amber-700 rounded-2xl flex items-center justify-center shadow-lg">
+                <div className="w-11 h-10 sm:w-14 sm:h-12 lg:w-16 lg:h-14 bg-linear-to-br from-coffee-brown to-amber-700 rounded-xl sm:rounded-2xl flex items-center justify-center shadow-lg">
                   <Image
                     src="/logo1.png"
                     alt="MostafaCoffee Master Logo"
                     width={55}
                     height={75}
-                    className="object-contain rounded-md"
+                    className="object-contain rounded-md w-8 h-8 sm:w-11 sm:h-11 lg:w-12 lg:h-12"
                   />
                 </div>
                 <motion.div
@@ -293,13 +308,13 @@ export default function Navbar() {
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-              className="fixed top-0 right-0 h-full w-80 max-w-full bg-linear-to-b from-white to-amber-50 shadow-2xl z-50 lg:hidden overflow-y-auto border-l border-coffee-light/30"
+              className="fixed inset-0 h-dvh w-full bg-linear-to-b from-white to-amber-50 shadow-2xl z-[60] lg:hidden overflow-y-auto overflow-x-hidden overscroll-contain"
             >
               {/* Header */}
-              <div className="p-6 border-b border-coffee-light/30 bg-white/80 backdrop-blur-sm">
-                <div className="flex items-center justify-between mb-6">
+              <div className="p-4 border-b border-coffee-light/30 bg-white/80 backdrop-blur-sm">
+                <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center space-x-3">
-                    <div className="w-16 h-16 lg:w-16 lg:h-16 bg-linear-to-br from-coffee-brown to-amber-700 rounded-2xl flex items-center justify-center shadow-lg">
+                    <div className="w-11 h-11 bg-linear-to-br from-coffee-brown to-amber-700 rounded-xl flex items-center justify-center shadow-md">
                       <div className='relative'>
 
                         <Image
@@ -307,15 +322,11 @@ export default function Navbar() {
                           alt="MostafaCoffee Master Logo"
                           width={50}
                           height={50}
-                          className="object-contain rounded-md"
+                          className="object-contain rounded-md w-8 h-8 sm:w-11 sm:h-11 lg:w-12 lg:h-12"
                         />
                       </div>
                     </div>
-                    <motion.div
-                      className="absolute inset-0  rounded-2xl"
-                      animate={{ rotate: 360 }}
-                      transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
-                    />
+
 
                     <div>
                       <h2 className="text-xl font-bold bg-linear-to-r from-coffee-dark to-coffee-brown bg-clip-text text-transparent">
@@ -335,7 +346,7 @@ export default function Navbar() {
                 </div>
 
                 {/* Social Links - Mobile */}
-                <div className="flex justify-center space-x-3">
+                <div className="flex justify-center space-x-2.5">
                   {socialLinks.map((social, index) => (
                     <motion.a
                       key={social.href}
@@ -343,7 +354,7 @@ export default function Navbar() {
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={social.label}
-                      className={`w-12 h-12 rounded-xl bg-coffee-light flex items-center justify-center text-coffee-dark transition-all duration-300 ${social.color} shadow-md`}
+                      className={`w-10 h-10 rounded-xl bg-coffee-light flex items-center justify-center text-coffee-dark transition-all duration-300 ${social.color} shadow-md`}
                       whileHover={{ scale: 1.1 }}
                       whileTap={{ scale: 0.95 }}
                       initial={{ opacity: 0, scale: 0 }}
@@ -357,12 +368,12 @@ export default function Navbar() {
               </div>
 
               {/* Navigation Items */}
-              <div className="p-4">
+              <div className="p-3">
                 {navItems.map((item, index) => (
                   <motion.button
                     key={item.name}
                     onClick={() => scrollToSection(item.href, item.id)}
-                    className={`flex items-center space-x-4 w-full p-4 rounded-2xl transition-all duration-300 group mb-3 ${activeSection === item.id
+                    className={`flex items-center space-x-3 w-full px-3.5 py-2 rounded-xl transition-all duration-200 group mb-1 ${activeSection === item.id
                       ? 'bg-coffee-light/50 text-coffee-brown shadow-inner'
                       : 'text-coffee-dark hover:bg-coffee-light/30 hover:text-coffee-brown'
                       }`}
@@ -404,6 +415,6 @@ export default function Navbar() {
           />
         )}
       </AnimatePresence>
-    </>
+    </div>
   )
 }

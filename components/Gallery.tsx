@@ -182,9 +182,14 @@ export default function Gallery() {
     return (
       <section className="py-20 bg-linear-to-br from-coffee-light to-amber-50">
         <div className="container mx-auto px-4">
-          <div className="text-center">
-            <div className="loading loading-spinner loading-lg text-coffee-brown mb-4"></div>
-            <p className="text-coffee-dark text-lg">Loading Gallery...</p>
+          <div className="skeleton h-10 w-56 mx-auto mb-10" />
+          <div className="max-w-4xl mx-auto space-y-4">
+            <div className="skeleton h-80 sm:h-96 w-full rounded-2xl" />
+            <div className="flex justify-center gap-3">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="skeleton w-16 h-16 rounded-lg" />
+              ))}
+            </div>
           </div>
         </div>
       </section>
@@ -288,9 +293,8 @@ export default function Gallery() {
                         src={gallery[currentIndex].imageUrl}
                         alt={gallery[currentIndex].title}
                         fill
+                        sizes="(max-width: 1024px) 100vw, 896px"
                         className="object-contain rounded-2xl"
-                        priority
-                        loading="eager"
                       />
 
                       {/* Overlay Info */}
@@ -355,6 +359,7 @@ export default function Gallery() {
                         src={item.imageUrl}
                         alt={item.title}
                         fill
+                        sizes="64px"
                         className="object-cover"
                       />
                     </motion.button>
@@ -538,8 +543,8 @@ export default function Gallery() {
                   src={selectedImage.imageUrl}
                   alt={selectedImage.title}
                   fill
+                  sizes="95vw"
                   className="object-contain"
-                  priority
                 />
               </div>
 
